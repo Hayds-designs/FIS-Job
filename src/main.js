@@ -70,6 +70,7 @@ const MEDIA_SHIFT = 6; // % the media trails horizontally mid-transition
 const MEDIA_ZOOM = 0.18; // media is this much zoomed-in until the card settles
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const isMobile = () => window.matchMedia("(max-width: 768px)").matches;
 
 /* =====================================================================
  * BUILD DOM
@@ -115,10 +116,15 @@ const slidesMarkup = CARDS.map((card, i) => `
 
 section.innerHTML = `
   <div class="slider-pin">
+    <p class="benefits-heading"><span class="benefits-heading__dot"></span>${SECTION_LABEL}</p>
     <div class="swiper">
       <div class="swiper-wrapper">
         ${slidesMarkup}
       </div>
+    </div>
+
+    <div class="benefits-dots" aria-hidden="true">
+      ${CARDS.map((_, i) => `<span class="benefits-dot${i === 0 ? " is-active" : ""}"></span>`).join("")}
     </div>
 
     <div class="nav-buttons">
@@ -209,6 +215,7 @@ function renderPos(pos) {
   nextBtn.disabled = idx === CARD_COUNT - 1;
 }
 function render() {
+  if (isMobile()) return; // mobile uses a plain CSS scroll carousel
   renderPos(currentPos());
 }
 
@@ -249,6 +256,7 @@ function cancelSnap() {
 // Ease the nearest card fully into place, then quietly re-align the scroll
 // position to match so continued scrolling stays consistent.
 function snapToNearest() {
+  if (isMobile()) return; // no scroll-hijack on mobile
   const scrolled = scrolledPx();
   if (scrolled <= 0 || scrolled >= transitionRange()) return; // outside the deck
   const pos = currentPos();
@@ -292,6 +300,20 @@ function goToSlide(index) {
 nextBtn.addEventListener("click", () => goToSlide(Math.round(currentPos()) + 1));
 prevBtn.addEventListener("click", () => goToSlide(Math.round(currentPos()) - 1));
 
+// Mobile: the wrapper is a native carousel — sync the dot indicators to it.
+const benefitsDots = [...section.querySelectorAll(".benefits-dot")];
+const benefitsWrap = section.querySelector(".swiper-wrapper");
+benefitsWrap.addEventListener(
+  "scroll",
+  () => {
+    const step = slides.length > 1 ? slides[1].offsetLeft - slides[0].offsetLeft : 0;
+    if (step <= 1) return; // desktop: slides are absolute (no scroll)
+    const idx = clamp(Math.round(benefitsWrap.scrollLeft / step), 0, slides.length - 1);
+    benefitsDots.forEach((d, j) => d.classList.toggle("is-active", j === idx));
+  },
+  { passive: true }
+);
+
 // "Built by people" — hovering a circle leaves it in place and nudges the
 // others aside (those before shift left, those after shift right).
 const peopleRow = document.querySelector(".hero__people");
@@ -322,45 +344,6 @@ if (teamSection && "IntersectionObserver" in window) {
     { threshold: 0.3 }
   );
   io.observe(teamSection);
-}
-
-// Team section — magnetic pull: circles drift toward the cursor when near.
-const teamSectionEl = document.querySelector(".team-people");
-const teamCircles = [...document.querySelectorAll(".team-circle")];
-if (teamSectionEl && teamCircles.length) {
-  const RADIUS = 240; // px of influence
-  const STRENGTH = 0.35; // how strongly they're pulled
-  teamSectionEl.addEventListener(
-    "pointermove",
-    (e) => {
-      teamCircles.forEach((c) => {
-        const curX = parseFloat(c.style.getPropertyValue("--mx")) || 0;
-        const curY = parseFloat(c.style.getPropertyValue("--my")) || 0;
-        const r = c.getBoundingClientRect();
-        // base centre (subtract the current magnetic offset to avoid drift)
-        const cx = r.left + r.width / 2 - curX;
-        const cy = r.top + r.height / 2 - curY;
-        const dx = e.clientX - cx;
-        const dy = e.clientY - cy;
-        const dist = Math.hypot(dx, dy);
-        if (dist < RADIUS) {
-          const f = (1 - dist / RADIUS) * STRENGTH;
-          c.style.setProperty("--mx", `${(dx * f).toFixed(1)}px`);
-          c.style.setProperty("--my", `${(dy * f).toFixed(1)}px`);
-        } else {
-          c.style.setProperty("--mx", "0px");
-          c.style.setProperty("--my", "0px");
-        }
-      });
-    },
-    { passive: true }
-  );
-  teamSectionEl.addEventListener("pointerleave", () => {
-    teamCircles.forEach((c) => {
-      c.style.setProperty("--mx", "0px");
-      c.style.setProperty("--my", "0px");
-    });
-  });
 }
 
 // Application steps — top zone = previous card, bottom zone = next card.
@@ -405,6 +388,21 @@ if (appSteps) {
   nextZone.addEventListener("click", () => goStep(stepIdx + 1));
   cards[0].classList.add("is-active");
   updateChrome();
+
+  // Mobile: the stage becomes a native horizontal carousel — sync the dots
+  // to the scroll position (on desktop the cards are absolute, so step ~0).
+  const stage = appSteps.querySelector(".app-steps__stage");
+  stage.addEventListener(
+    "scroll",
+    () => {
+      const step =
+        cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : 0;
+      if (step <= 1) return;
+      const idx = clamp(Math.round(stage.scrollLeft / step), 0, cards.length - 1);
+      dots.forEach((d, j) => d.classList.toggle("is-active", j === idx));
+    },
+    { passive: true }
+  );
 }
 
 // Application form — show the chosen CV filename; no backend, so don't submit.
@@ -418,6 +416,44 @@ if (applyForm) {
       : "No file selected";
   });
   applyForm.addEventListener("submit", (e) => e.preventDefault());
+}
+
+// Join CTA — scroll-driven: the media rises from the bottom, grows to
+// full-screen (rounded → sharp), then a dark overlay + text fade in.
+const join = document.querySelector(".join");
+if (join) {
+  const reveal = join.querySelector(".join__reveal");
+  const darken = join.querySelector(".join__darken");
+  const content = join.querySelector(".join__content");
+  let joinPending = false;
+  const joinRender = () => {
+    const vh = window.innerHeight;
+    const vw = window.innerWidth;
+    const range = join.offsetHeight - vh;
+    const p = clamp(range > 0 ? -join.getBoundingClientRect().top / range : 0, 0, 1);
+    // Circle sits centred at rest, then grows from the centre to fill.
+    const restR = Math.min(vw, vh) * 0.22; // centred circular video at rest
+    const coverR = Math.sqrt((vw / 2) ** 2 + (vh / 2) ** 2) * 1.06;
+    const vp = clamp(p / 0.7, 0, 1);
+    const R = restR + (coverR - restR) * vp;
+    reveal.style.clipPath = `circle(${R.toFixed(1)}px at 50% 50%)`;
+    // Video plays full colour; 50% black overlay + message fade in once filled.
+    const tp = clamp((p - 0.68) / 0.3, 0, 1);
+    darken.style.opacity = (tp * 0.5).toFixed(3);
+    content.style.opacity = tp.toFixed(3);
+    content.style.transform = `translateY(${((1 - tp) * 20).toFixed(1)}px)`;
+  };
+  const joinOnScroll = () => {
+    if (joinPending) return;
+    joinPending = true;
+    requestAnimationFrame(() => {
+      joinRender();
+      joinPending = false;
+    });
+  };
+  window.addEventListener("scroll", joinOnScroll, { passive: true });
+  window.addEventListener("resize", joinOnScroll);
+  joinRender();
 }
 
 // All sections now exist in the DOM — start the anchored contextual CTA.

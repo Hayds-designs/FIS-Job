@@ -191,6 +191,27 @@
       <button class="app-steps__zone app-steps__zone--next" data-cursor-label="Next" aria-label="Next step"></button>
     </section>
 
+    <!-- Join CTA: video rises from the bottom, grows full-screen, darkens,
+         then reveals the text (scroll-driven, like the hero). -->
+    <section class="join" id="join" data-cta="Apply now" data-cta-target="apply">
+      <div class="join__pin">
+        <!-- Full-bleed media revealed through a growing circle (clip-path). -->
+        <div class="join__reveal">
+          <div class="join__media">
+            <video src="/media/join.mp4" autoplay muted loop playsinline preload="auto"></video>
+          </div>
+          <div class="join__darken"></div>
+        </div>
+        <div class="join__content">
+          <h2 class="join__heading">Join our team</h2>
+          <p class="join__body">
+            Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do
+            eiusmod tempor incididunt ut labore et dolore magna aliqua.
+          </p>
+        </div>
+      </div>
+    </section>
+
     <!-- Application form -->
     <section class="apply-form" id="apply" data-cta="Apply now" data-cta-target="apply">
       <div class="apply-form__inner">
