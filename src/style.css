@@ -1,0 +1,1068 @@
+/* ------------------------------------------------------------------ *
+ * Scroll card stack — movement test + FIS branding pass
+ *
+ * Full-screen single-colour cards. Each card carries its own progress
+ * indicator. Cards enter from the top-right and leave toward the
+ * bottom-left; the active card sits straight in the centre.
+ *
+ * Tunable knobs live in :root. The scroll-to-slide mechanic is driven by
+ * natural sticky scrolling (the section reserves the scroll distance) —
+ * see main.js for the JS that maps scroll progress to a discrete slide.
+ * ------------------------------------------------------------------ */
+
+/* --- Fonts ---------------------------------------------------------- *
+ * Three static Roobert weights, referenced by their intended filenames so
+ * the real files can be dropped into /public/fonts later WITHOUT touching
+ * CSS. Until then, each face falls back to the trial variable font (pinned
+ * to the right weight), then to a system sans-serif.
+ * ------------------------------------------------------------------- */
+@font-face {
+  font-family: "Roobert";
+  font-weight: 300; /* Light — headings */
+  font-style: normal;
+  font-display: swap;
+  src: url("/fonts/Roobert-Light.woff2") format("woff2"),
+       url("/fonts/RoobertCollectionVF-TRIAL.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "Roobert";
+  font-weight: 400; /* Regular — body copy */
+  font-style: normal;
+  font-display: swap;
+  src: url("/fonts/Roobert-Regular.woff2") format("woff2"),
+       url("/fonts/RoobertCollectionVF-TRIAL.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "Roobert";
+  font-weight: 500; /* Medium — pagination label / nav / buttons */
+  font-style: normal;
+  font-display: swap;
+  src: url("/fonts/Roobert-Medium.woff2") format("woff2"),
+       url("/fonts/RoobertCollectionVF-TRIAL.woff2") format("woff2-variations");
+}
+
+:root {
+  /* --- FIS brand palette --- */
+  --fis-navy: #1d1f48;   /* dark surfaces */
+  --fis-white: #ffffff;  /* text on dark */
+  --fis-offwhite: #fbfbfb; /* off-white for card/section surfaces */
+  --fis-green: #4bcd3e;  /* primary accent */
+  --fis-secondary: #431c5b; /* accent variety */
+  --fis-light: #efefef;  /* light surface */
+  --fis-muted: #555555;  /* muted text */
+
+  --font-sans: "Roobert", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Shared size for the "Our capabilities" label and the progress counter. */
+  --progress-size: 1rem;
+
+  /* How far the hero gradient extends BELOW the fold, so it stays visible
+     behind the job section's domed reveal (the job overlaps this much). */
+  --hero-extend: 42vh;
+  /* How much the job section's dome peeps up into the hero at rest. */
+  --peek: 14vh;
+
+  /* --count-slides is set from JS (CARD_COUNT) onto the section too. */
+  --count-slides: 5;
+
+  /* How much scroll distance = one slide advance. Raise for a heavier,
+     less sensitive feel; lower to flick past faster. */
+  --scroll-per-slide: 100vh;
+
+  /* Extra scroll the LAST card holds (section stays pinned, card fully in
+     place) before the pin releases and the page moves on. Stops a quick
+     scroll from skipping past the final card before it settles.
+     Set from JS too; default here as a fallback. */
+  --end-hold: 100vh;
+
+  /* NOTE: the fly-through transforms (offsets, skew, scale, gap and snap
+     timing) are all driven from JS now — see main.js. The scroll-per-slide
+     and end-hold values above are shared with JS via inline custom props. */
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--fis-navy);
+  color: var(--fis-white);
+  font-family: var(--font-sans);
+  font-weight: 400; /* Regular — body copy */
+  -webkit-font-smoothing: antialiased;
+}
+
+/* --- Plain page blocks bracketing the section (test scaffolding) --- */
+.page-block {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 2rem;
+}
+.page-block--intro {
+  background: var(--fis-navy);
+}
+.page-block--outro {
+  background: var(--fis-secondary);
+}
+.page-block h1,
+.page-block h2 {
+  font-weight: 300; /* Light — headings */
+  letter-spacing: -0.02em;
+}
+.page-block h1 {
+  font-size: clamp(3rem, 8vw, 6rem);
+  margin: 0.2em 0;
+}
+.page-block h2 {
+  font-size: clamp(1.5rem, 4vw, 2.5rem);
+}
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.25em;
+  font-size: 0.75rem;
+  font-weight: 500; /* Medium */
+  color: var(--fis-green);
+  margin: 0;
+}
+.hint {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.95rem;
+}
+
+/* --- Section reserves enough scroll height to step through every slide
+       while the slider stays pinned. --- */
+.capabilities-section {
+  position: relative;
+  height: calc(
+    100vh + (var(--count-slides) - 1) * var(--scroll-per-slide) +
+      var(--end-hold)
+  );
+}
+
+/* The pinned viewport. */
+.slider-pin {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--fis-navy);
+}
+
+/* --- Swiper: full-screen slides stacked absolutely. We drive transforms
+       via our own is-active / is-before / is-after classes (set in JS)
+       so every card ahead parks top-right and every card behind exits
+       bottom-left. virtualTranslate keeps Swiper from moving the wrapper
+       so our per-slide CSS wins. --- */
+.slider-pin .swiper,
+.slider-pin .swiper-wrapper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.slider-pin .swiper-slide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--card-surface, var(--fis-offwhite));
+  color: var(--fis-navy);
+  overflow: hidden; /* clip content to the (transition-only) rounded corners */
+  /* transform, z-index and border-radius are set inline per-frame by the
+     scrub engine (main.js); the transition is toggled on only while snapping. */
+  will-change: transform;
+  transform-origin: center center;
+}
+
+/* --- Card layout: big image on the left, text panel on the right --- */
+.card {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  background: var(--card-surface, var(--fis-offwhite));
+  color: var(--fis-navy);
+}
+.card__media {
+  flex: 0 0 60%;
+  padding: var(--media-padding, 16px);
+}
+.card__image {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--media-radius, 20px);
+  overflow: hidden;
+  background: var(--fis-navy); /* shows while media loads */
+}
+.card__media-el {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* The delay that makes the media "follow" the card into place. */
+  transition: transform 0.55s cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: transform;
+}
+.card__panel {
+  flex: 1 1 40%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: clamp(2rem, 3.5vw, 4rem) clamp(2rem, 3.5vw, 4rem)
+    clamp(1.5rem, 3vw, 3rem);
+}
+.card__heading {
+  font-weight: 300; /* Light */
+  font-size: clamp(2.25rem, 3.9vw, 4rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin: 0 0 1.5rem;
+}
+.card__body {
+  font-weight: 400; /* Regular */
+  color: var(--fis-muted);
+  font-size: clamp(1.15rem, 1.5vw, 1.5rem);
+  line-height: 1.6;
+  margin: 0;
+  max-width: 40ch;
+}
+
+/* --- Per-card progress indicator, anchored to the bottom of the panel --- */
+.card__progress {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  color: inherit;
+}
+.card__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  /* Matched to the counter so label and progress read at the same size. */
+  font-size: var(--progress-size, 1rem);
+  font-weight: 500; /* Medium */
+}
+.card__label .dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--card-accent, var(--fis-green));
+}
+.card__counter {
+  font-size: var(--progress-size, 1rem);
+  font-weight: 500; /* Medium — matches the label weight/size */
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.card__counter .current {
+  font-weight: 500; /* Medium */
+  color: var(--card-accent, var(--fis-green)); /* green accent for active state */
+}
+.card__counter .sep {
+  opacity: 0.5;
+}
+
+/* --- Persistent nav buttons: bottom-left, over the image --- */
+.nav-buttons {
+  position: absolute;
+  /* Sit just inside the image (image = left 60% with --media-padding gutter). */
+  left: calc(var(--media-padding, 16px) + clamp(1rem, 2vw, 2rem));
+  bottom: calc(var(--media-padding, 16px) + clamp(1rem, 2vw, 2rem));
+  display: flex;
+  gap: 0.75rem;
+  z-index: 10;
+}
+.nav-btn {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.15); /* glassy blurred container */
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--fis-white);
+  font-family: var(--font-sans);
+  font-weight: 500; /* Medium */
+  font-size: 1rem;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s;
+}
+.nav-btn:hover:not(:disabled) {
+  background: var(--fis-green); /* green accent for interactive state */
+  border-color: var(--fis-green);
+  color: var(--fis-navy);
+}
+.nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ==================================================================== *
+ * HERO — cursor-reactive navy/green gradient with a fade-in title
+ * ==================================================================== */
+.hero {
+  position: relative;
+  /* Taller than the viewport so the gradient continues below the fold and
+     shows through the job section's domed reveal (the job overlaps it). */
+  height: calc(100vh + var(--hero-extend));
+  overflow: hidden;
+  background: var(--fis-navy); /* navy base — no black */
+}
+
+/* Fields that expand the custom cursor into a labelled pill. */
+[data-cursor-label] {
+  cursor: pointer;
+}
+.hero__location[data-cursor-label],
+.hero__meta li[data-cursor-label] {
+  transition: color 0.2s ease;
+}
+.hero__location[data-cursor-label]:hover,
+.hero__meta li[data-cursor-label]:hover {
+  color: #fff;
+}
+.job__card-location[data-cursor-label],
+.job__card-team[data-cursor-label] {
+  transition: color 0.2s ease;
+}
+.job__card-location[data-cursor-label]:hover,
+.job__card-team[data-cursor-label]:hover {
+  color: var(--fis-green);
+}
+
+/* Moving gradient: soft blurred blobs over the navy base. Each blob's
+   transform (constant drift + cursor warp) is driven per-frame in hero.js,
+   so no CSS animation here — a CSS animation would override the inline
+   transform the JS sets. */
+.hero__bg {
+  position: absolute;
+  inset: -15%;
+  filter: blur(70px) saturate(1.15);
+  /* On first load the gradient is brighter, then dims as the hero content
+     fades in. (Motion itself is JS-driven and always running.) */
+  animation: heroBgIntro 2.4s ease-out forwards;
+}
+@keyframes heroBgIntro {
+  from { filter: blur(70px) saturate(1.55) brightness(1.55); }
+  to { filter: blur(70px) saturate(1.15) brightness(1); }
+}
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+}
+.blob--a {
+  width: 70vmax;
+  height: 70vmax;
+  left: -12%;
+  top: -22%;
+  background: radial-gradient(circle at center, #34386f 0%, rgba(52, 56, 111, 0) 70%);
+  opacity: 0.85;
+}
+.blob--b {
+  width: 62vmax;
+  height: 62vmax;
+  right: -16%;
+  top: 6%;
+  background: radial-gradient(circle at center, #431c5b 0%, rgba(67, 28, 91, 0) 70%);
+  opacity: 0.9;
+}
+.blob--c {
+  width: 66vmax;
+  height: 66vmax;
+  left: 18%;
+  bottom: -32%;
+  background: radial-gradient(circle at center, #34386f 0%, rgba(52, 56, 111, 0) 70%);
+  opacity: 0.8;
+}
+
+/* Darkening overlay that fades in on load for title readability. */
+.hero__darken {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100vh; /* readability vignette over the first viewport only */
+  pointer-events: none;
+  background: radial-gradient(
+    120% 120% at 50% 45%,
+    rgba(29, 31, 72, 0) 0%,
+    rgba(29, 31, 72, 0.35) 65%,
+    rgba(29, 31, 72, 0.62) 100%
+  );
+  opacity: 0;
+  animation: heroDarken 2s ease 0.3s forwards;
+}
+@keyframes heroDarken {
+  to { opacity: 1; }
+}
+
+.hero__content {
+  /* Centred in the FIRST viewport (not the taller hero box). */
+  position: absolute;
+  top: 50vh;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  width: min(1100px, 92vw);
+  text-align: center;
+  padding: 0 2rem;
+}
+.hero__eyebrow {
+  color: var(--fis-green);
+  text-transform: uppercase;
+  letter-spacing: 0.28em;
+  font-size: 0.8rem;
+  font-weight: 500; /* Medium */
+  margin: 0 0 1.3rem;
+  opacity: 0;
+  animation: heroFade 1s ease 0.5s forwards;
+}
+.hero__title {
+  color: #fff;
+  font-weight: 300; /* Light */
+  font-size: clamp(2.5rem, 7vw, 6rem);
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  margin: 0;
+  opacity: 0;
+  transform: translateY(14px);
+  animation: heroRise 1.2s cubic-bezier(0.22, 0.61, 0.36, 1) 0.7s forwards;
+}
+.hero__location {
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 20px;
+  margin: 1.5rem auto 0;
+  max-width: 40ch;
+  opacity: 0;
+  animation: heroFade 1s ease 1s forwards;
+}
+.hero__meta {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem 1.75rem;
+  padding: 0;
+  margin: 1rem 0 0;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 20px;
+  opacity: 0;
+  animation: heroFade 1s ease 1.15s forwards;
+}
+.hero__meta li {
+  display: inline-flex;
+  gap: 0.45rem;
+}
+.hero__meta li span {
+  color: rgba(255, 255, 255, 0.45); /* field label */
+}
+
+/* "Built by people" — brand circles + overlapping people photos. */
+.hero__people {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2rem;
+  opacity: 0;
+  animation: heroFade 1s ease 1.25s forwards;
+}
+.hero__people-dot,
+.hero__people-face {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  position: relative;
+  transition: transform 0.25s ease;
+}
+/* Start stacked tighter on load, then spread to the resting overlap. */
+.hero__people > * + * {
+  margin-left: -14px;
+  animation: peopleSpread 0.8s cubic-bezier(0.22, 0.61, 0.36, 1) 1.3s both;
+}
+@keyframes peopleSpread {
+  from { margin-left: -36px; }
+  to { margin-left: -14px; }
+}
+.hero__people-dot--grey {
+  background: #59595c;
+}
+.hero__people-dot--navy {
+  background: #2e3168;
+}
+.hero__people-dot--green {
+  background: var(--fis-green);
+}
+.hero__people-face {
+  object-fit: cover;
+}
+/* --- Apply button: green pill, dotted arrow, purple wipe + squarer on hover --- */
+.btn-apply {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  padding: 0.95rem 2rem;
+  border-radius: 999px;
+  background: var(--fis-green);
+  color: var(--fis-navy);
+  font-weight: 500; /* Medium */
+  font-size: 1rem;
+  text-decoration: none;
+  box-shadow: 0 8px 24px rgba(75, 205, 62, 0.28);
+  transition: color 0.3s ease, box-shadow 0.3s ease, transform 0.2s ease;
+}
+/* Purple fill that wipes across on hover. */
+.btn-apply::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--fis-secondary);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
+  z-index: 0;
+}
+.btn-apply__text {
+  position: relative;
+  z-index: 1;
+}
+.btn-apply:hover {
+  color: #fff;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(67, 28, 91, 0.4);
+}
+.btn-apply:hover::before {
+  transform: scaleX(1);
+}
+
+@keyframes heroFade {
+  to { opacity: 1; }
+}
+@keyframes heroRise {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ==================================================================== *
+ * Anchored contextual CTA — fixed bottom-centre; a dot that expands into
+ * a labelled pill matching the section at the reading line.
+ * ==================================================================== */
+#anchor-cta {
+  position: fixed;
+  left: 50%;
+  bottom: 40px;
+  transform: translateX(-50%);
+  z-index: 60;
+  height: 28px;
+  width: 28px;
+  min-width: 28px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--fis-green);
+  color: var(--fis-navy);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  box-shadow: 0 8px 24px rgba(75, 205, 62, 0.4);
+  transition: height 0.55s cubic-bezier(0.19, 1, 0.22, 1),
+    width 0.55s cubic-bezier(0.19, 1, 0.22, 1),
+    min-width 0.55s cubic-bezier(0.19, 1, 0.22, 1),
+    padding 0.55s cubic-bezier(0.19, 1, 0.22, 1),
+    border-radius 0.55s cubic-bezier(0.19, 1, 0.22, 1),
+    background 0.3s ease, color 0.3s ease, box-shadow 0.4s ease;
+}
+#anchor-cta:hover {
+  background: #37a92c; /* darker green on hover */
+}
+#anchor-cta .anchor-cta__label {
+  font-size: 15px;
+  font-weight: 500; /* Medium */
+  letter-spacing: -0.01em;
+  opacity: 0;
+  transition: opacity 0.3s ease 0.12s;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+#anchor-cta .anchor-cta__text {
+  display: inline-block;
+  transition: transform 0.3s cubic-bezier(0.19, 1, 0.22, 1), opacity 0.3s ease;
+}
+#anchor-cta .anchor-cta__text.roll-out {
+  transform: translateY(-140%);
+  opacity: 0;
+}
+#anchor-cta .anchor-cta__text.at-bottom {
+  transform: translateY(140%);
+  opacity: 0;
+  transition: none;
+}
+#anchor-cta.expanded {
+  height: 56px;
+  width: auto;
+  min-width: 200px;
+  padding: 0 30px;
+  border-radius: 999px;
+}
+#anchor-cta.expanded .anchor-cta__label {
+  opacity: 1;
+}
+#anchor-cta.pulse {
+  box-shadow: 0 10px 30px rgba(75, 205, 62, 0.55);
+}
+
+/* ==================================================================== *
+ * Custom cursor — green dot follower that expands into a labelled pill.
+ * Ported from the FIS Testimonial project. Trails the native pointer;
+ * does not replace it.
+ * ==================================================================== */
+.fis-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  transform: translate(var(--cx, -200px), var(--cy, -200px));
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+  will-change: transform;
+}
+.fis-cursor.is-visible {
+  opacity: 1;
+}
+/* Sits below-right of the native pointer so both stay visible. */
+.fis-cursor__pill {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  display: flex;
+  align-items: center;
+  width: auto;
+  min-width: 12px;
+  max-width: 12px;
+  height: 12px;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--fis-green);
+  overflow: hidden;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(75, 205, 62, 0.4);
+  transition: max-width 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    height 0.22s ease, padding 0.22s ease, top 0.22s ease;
+}
+.fis-cursor__label {
+  color: var(--fis-navy);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 0.82rem;
+  letter-spacing: 0.01em;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+/* Expanded button state on hover of [data-cursor-label] elements. */
+.fis-cursor.is-hover .fis-cursor__pill {
+  height: 34px;
+  max-width: 260px;
+  padding: 0 16px;
+  top: 5px;
+}
+.fis-cursor.is-hover .fis-cursor__label {
+  opacity: 1;
+}
+/* Expand leftward when near the right edge. */
+.fis-cursor.flip .fis-cursor__pill {
+  left: auto;
+  right: 16px;
+}
+/* Touch devices: no custom cursor. */
+@media (hover: none) {
+  .fis-cursor {
+    display: none;
+  }
+}
+
+/* ==================================================================== *
+ * JOB DESCRIPTION — white section, left-aligned copy + sticky sidebar
+ * ==================================================================== */
+.job {
+  position: relative;
+  z-index: 1; /* sits above the hero so the reveal shows gradient behind */
+  /* Overlap the hero's extension AND peek up into the hero at rest. */
+  margin-top: calc(-1 * (var(--hero-extend) + var(--peek)));
+  background: var(--fis-offwhite);
+  color: var(--fis-navy);
+  /* Extra top space so the domed reveal curve clears the content + card. */
+  padding: clamp(5rem, 15vh, 12rem) clamp(1.5rem, 5vw, 5rem)
+    clamp(3rem, 7vw, 7rem);
+}
+.job__grid {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: clamp(2rem, 5vw, 5rem);
+  align-items: start;
+}
+
+/* --- Left: the description copy --- */
+.job__body {
+  min-width: 0;
+}
+.job__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 3rem;
+  margin: 0 0 2.5rem;
+  padding-bottom: 2rem;
+  border-bottom: 1px solid rgba(29, 31, 72, 0.12);
+}
+.job__facts dt {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--fis-green);
+  margin-bottom: 0.35rem;
+}
+.job__facts dd {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--fis-navy);
+}
+.job__body h2 {
+  font-weight: 300; /* Light */
+  font-size: clamp(1.5rem, 2.4vw, 2.15rem);
+  letter-spacing: -0.01em;
+  margin: 2.75rem 0 1.1rem;
+}
+.job__body p {
+  color: var(--fis-muted);
+  font-size: 1.1rem;
+  line-height: 1.75;
+  margin: 0 0 1.25rem;
+}
+.job__body ul {
+  margin: 0 0 1.5rem;
+  padding-left: 1.25rem;
+  color: var(--fis-muted);
+}
+.job__body li {
+  font-size: 1.1rem;
+  line-height: 1.7;
+  margin-bottom: 0.7rem;
+  padding-left: 0.35rem;
+}
+.job__body li::marker {
+  color: var(--fis-green);
+}
+.job__tag {
+  color: var(--fis-green) !important;
+  font-weight: 500;
+  margin-top: 2rem !important;
+}
+
+/* --- Right: sticky detail + apply card --- */
+.job__aside {
+  position: sticky;
+  top: clamp(2rem, 9vh, 7rem);
+}
+.job__card {
+  --pad: clamp(1.5rem, 2vw, 2.25rem);
+  background: var(--fis-white);
+  border-radius: 18px;
+  overflow: hidden;
+  padding: var(--pad);
+  /* Keeps the white card legible against the near-white section. */
+  box-shadow: 0 10px 30px rgba(29, 31, 72, 0.08);
+  border: 1px solid rgba(29, 31, 72, 0.06);
+}
+/* Image at the top of the card, padded within the card with rounded corners. */
+.job__card-image {
+  display: block;
+  width: 100%;
+  height: 160px;
+  object-fit: cover;
+  border-radius: 12px;
+  margin-bottom: var(--pad);
+}
+.job__card-eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--fis-green);
+  margin: 0 0 0.75rem;
+}
+.job__card-title {
+  font-weight: 300; /* Light */
+  font-size: 1.5rem;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  margin: 0 0 1rem;
+}
+.job__card-location {
+  color: var(--fis-muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  margin: 0 0 1.5rem;
+}
+.job__card-team {
+  margin: 0 0 1rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgba(29, 31, 72, 0.1);
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+/* Three overlapping team faces under the team line. */
+.job__card-faces {
+  display: flex;
+}
+.job__card-faces img {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.job__card-faces img + img {
+  margin-left: -12px;
+}
+.job__apply {
+  width: 100%;
+}
+
+@media (max-width: 820px) {
+  .job__grid {
+    grid-template-columns: 1fr;
+  }
+  .job__aside {
+    position: static;
+    order: -1; /* show the apply card first on narrow screens */
+  }
+}
+
+/* ==================================================================== *
+ * "The people in the team" — centred heading with circles that pop in
+ * around the edges as the section scrolls into view.
+ * ==================================================================== */
+.team-people {
+  position: relative;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--fis-offwhite);
+  color: var(--fis-navy);
+  padding: 4rem 2rem;
+}
+.team-people__circles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.team-circle {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: #dcdcdc;
+  object-fit: cover;
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0;
+  transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 0.4s ease;
+}
+.team-people.is-in .team-circle {
+  transform: translate(-50%, -50%) scale(1);
+  opacity: 1;
+}
+/* Staggered pop-in order. */
+.team-people.is-in .team-circle:nth-child(1) { transition-delay: 0.04s; }
+.team-people.is-in .team-circle:nth-child(2) { transition-delay: 0.12s; }
+.team-people.is-in .team-circle:nth-child(3) { transition-delay: 0.2s; }
+.team-people.is-in .team-circle:nth-child(4) { transition-delay: 0.28s; }
+.team-people.is-in .team-circle:nth-child(5) { transition-delay: 0.1s; }
+.team-people.is-in .team-circle:nth-child(6) { transition-delay: 0.18s; }
+.team-people.is-in .team-circle:nth-child(7) { transition-delay: 0.26s; }
+.team-people.is-in .team-circle:nth-child(8) { transition-delay: 0.34s; }
+
+.team-people__content {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  max-width: 640px;
+}
+.team-people__content h2 {
+  font-weight: 300; /* Light */
+  font-size: clamp(2rem, 4.5vw, 3.5rem);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  margin: 0 0 1rem;
+}
+.team-people__content p {
+  color: var(--fis-muted);
+  font-size: clamp(1rem, 1.3vw, 1.2rem);
+  line-height: 1.6;
+  margin: 0 auto;
+  max-width: 40ch;
+}
+
+/* ==================================================================== *
+ * Application steps — white left (intro), navy right (grey step cards).
+ * Cursor reads Prev/Next over the top/bottom of the card.
+ * ==================================================================== */
+.app-steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+}
+.app-steps__left {
+  background: var(--fis-offwhite);
+  color: var(--fis-navy);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(2.5rem, 6vw, 7rem);
+}
+.app-steps__eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--fis-green);
+  margin: 0 0 1.25rem;
+}
+.app-steps__heading {
+  font-weight: 300;
+  font-size: clamp(2.2rem, 4vw, 3.6rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin: 0 0 1.5rem;
+}
+.app-steps__body {
+  color: var(--fis-muted);
+  font-size: clamp(1rem, 1.3vw, 1.2rem);
+  line-height: 1.65;
+  margin: 0;
+  max-width: 42ch;
+}
+
+.app-steps__right {
+  position: relative;
+  background: var(--fis-navy);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(2.5rem, 5vw, 6rem);
+}
+.app-steps__stage {
+  position: relative;
+  width: min(100%, 520px);
+  aspect-ratio: 4 / 3;
+}
+/* Grey step cards, cross-faded. */
+.app-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #d9d9d9;
+  border-radius: 20px;
+  padding: clamp(1.75rem, 3vw, 2.75rem);
+  opacity: 0;
+  transform: translateY(16px) scale(0.98);
+  transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
+  pointer-events: none;
+}
+.app-card.is-active {
+  opacity: 1;
+  transform: none;
+}
+.app-card__tag {
+  align-self: flex-start;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #fff;
+  background: var(--fis-navy);
+  border-radius: 8px;
+  padding: 0.5rem 0.85rem;
+  margin-bottom: auto;
+}
+.app-card__heading {
+  font-weight: 300;
+  font-size: clamp(1.6rem, 2.6vw, 2.3rem);
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  color: var(--fis-navy);
+  margin: 1.5rem 0 0.75rem;
+}
+.app-card__body {
+  color: #444;
+  font-size: clamp(0.95rem, 1.15vw, 1.1rem);
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* Invisible top/bottom hover-zones over the card. */
+.app-steps__zone {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  z-index: 3;
+}
+.app-steps__zone--prev { top: 0; }
+.app-steps__zone--next { bottom: 0; }
+.app-steps__zone:disabled { cursor: default; }
+
+/* Progress dots on the right edge. */
+.app-steps__dots {
+  position: absolute;
+  right: clamp(1.25rem, 2.5vw, 2.5rem);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.app-steps__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  transition: background 0.3s ease, transform 0.3s ease;
+}
+.app-steps__dot.is-active {
+  background: var(--fis-green);
+  transform: scale(1.35);
+}
+
+@media (max-width: 820px) {
+  .app-steps {
+    grid-template-columns: 1fr;
+  }
+}
