@@ -14,7 +14,7 @@ const SECTION_LABEL = "Our benefits";
 // `surface` is the card background.
 const CARDS = [
   {
-    surface: "#FBFBFB",
+    surface: "#F2F2F2",
     media: { type: "video", src: "/media/equity.mp4" },
     heading: "Own meaningful work with real impact from day one.",
     body: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
@@ -32,7 +32,7 @@ const CARDS = [
     body: "Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.",
   },
   {
-    surface: "#FBFBFB",
+    surface: "#F2F2F2",
     media: { type: "video", src: "/media/learning.mp4" },
     heading: "Collaborate with talented teams across the globe.",
     body: "Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.",
@@ -324,6 +324,45 @@ if (teamSection && "IntersectionObserver" in window) {
   io.observe(teamSection);
 }
 
+// Team section — magnetic pull: circles drift toward the cursor when near.
+const teamSectionEl = document.querySelector(".team-people");
+const teamCircles = [...document.querySelectorAll(".team-circle")];
+if (teamSectionEl && teamCircles.length) {
+  const RADIUS = 240; // px of influence
+  const STRENGTH = 0.35; // how strongly they're pulled
+  teamSectionEl.addEventListener(
+    "pointermove",
+    (e) => {
+      teamCircles.forEach((c) => {
+        const curX = parseFloat(c.style.getPropertyValue("--mx")) || 0;
+        const curY = parseFloat(c.style.getPropertyValue("--my")) || 0;
+        const r = c.getBoundingClientRect();
+        // base centre (subtract the current magnetic offset to avoid drift)
+        const cx = r.left + r.width / 2 - curX;
+        const cy = r.top + r.height / 2 - curY;
+        const dx = e.clientX - cx;
+        const dy = e.clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist < RADIUS) {
+          const f = (1 - dist / RADIUS) * STRENGTH;
+          c.style.setProperty("--mx", `${(dx * f).toFixed(1)}px`);
+          c.style.setProperty("--my", `${(dy * f).toFixed(1)}px`);
+        } else {
+          c.style.setProperty("--mx", "0px");
+          c.style.setProperty("--my", "0px");
+        }
+      });
+    },
+    { passive: true }
+  );
+  teamSectionEl.addEventListener("pointerleave", () => {
+    teamCircles.forEach((c) => {
+      c.style.setProperty("--mx", "0px");
+      c.style.setProperty("--my", "0px");
+    });
+  });
+}
+
 // Application steps — top zone = previous card, bottom zone = next card.
 const appSteps = document.querySelector(".app-steps");
 if (appSteps) {
@@ -332,16 +371,53 @@ if (appSteps) {
   const prevZone = appSteps.querySelector(".app-steps__zone--prev");
   const nextZone = appSteps.querySelector(".app-steps__zone--next");
   let stepIdx = 0;
-  const showStep = (i) => {
-    stepIdx = Math.max(0, Math.min(cards.length - 1, i));
-    cards.forEach((c, j) => c.classList.toggle("is-active", j === stepIdx));
+  let exitTimer = null;
+  const updateChrome = () => {
     dots.forEach((d, j) => d.classList.toggle("is-active", j === stepIdx));
-    prevZone.disabled = stepIdx === 0; // disabled → no Prev cursor at the start
-    nextZone.disabled = stepIdx === cards.length - 1;
+    const atStart = stepIdx === 0;
+    const atEnd = stepIdx === cards.length - 1;
+    prevZone.disabled = atStart;
+    nextZone.disabled = atEnd;
+    // No "Prev" cursor on the first step, no "Next" on the last.
+    if (atStart) prevZone.removeAttribute("data-cursor-label");
+    else prevZone.setAttribute("data-cursor-label", "Prev");
+    if (atEnd) nextZone.removeAttribute("data-cursor-label");
+    else nextZone.setAttribute("data-cursor-label", "Next");
   };
-  prevZone.addEventListener("click", () => showStep(stepIdx - 1));
-  nextZone.addEventListener("click", () => showStep(stepIdx + 1));
-  showStep(0);
+  const goStep = (i) => {
+    const target = Math.max(0, Math.min(cards.length - 1, i));
+    if (target === stepIdx) return;
+    const leaving = cards[stepIdx];
+    stepIdx = target;
+    cards.forEach((c) => c.classList.remove("is-exiting")); // clear any stale
+    leaving.classList.remove("is-active");
+    leaving.classList.add("is-exiting"); // rises up + shrinks out
+    cards[stepIdx].classList.add("is-active"); // rises up from below into place
+    if (exitTimer) clearTimeout(exitTimer);
+    exitTimer = setTimeout(() => {
+      cards.forEach((c) => {
+        if (!c.classList.contains("is-active")) c.classList.remove("is-exiting");
+      });
+    }, 640);
+    updateChrome();
+  };
+  prevZone.addEventListener("click", () => goStep(stepIdx - 1));
+  nextZone.addEventListener("click", () => goStep(stepIdx + 1));
+  cards[0].classList.add("is-active");
+  updateChrome();
+}
+
+// Application form — show the chosen CV filename; no backend, so don't submit.
+const applyForm = document.querySelector(".apply-form__form");
+if (applyForm) {
+  const cvInput = applyForm.querySelector("#af-cv");
+  const cvName = applyForm.querySelector(".file-field__name");
+  cvInput.addEventListener("change", () => {
+    cvName.textContent = cvInput.files.length
+      ? cvInput.files[0].name
+      : "No file selected";
+  });
+  applyForm.addEventListener("submit", (e) => e.preventDefault());
 }
 
 // All sections now exist in the DOM — start the anchored contextual CTA.

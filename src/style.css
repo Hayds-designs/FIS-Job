@@ -45,7 +45,7 @@
   /* --- FIS brand palette --- */
   --fis-navy: #1d1f48;   /* dark surfaces */
   --fis-white: #ffffff;  /* text on dark */
-  --fis-offwhite: #fbfbfb; /* off-white for card/section surfaces */
+  --fis-offwhite: #f2f2f2; /* light grey for card/section surfaces */
   --fis-green: #4bcd3e;  /* primary accent */
   --fis-secondary: #431c5b; /* accent variety */
   --fis-light: #efefef;  /* light surface */
@@ -627,6 +627,12 @@ body {
 #anchor-cta.pulse {
   box-shadow: 0 10px 30px rgba(75, 205, 62, 0.55);
 }
+/* In the application area, shrink to a tiny 12px green dot. */
+#anchor-cta.mini {
+  width: 12px;
+  height: 12px;
+  min-width: 12px;
+}
 
 /* ==================================================================== *
  * Custom cursor — green dot follower that expands into a labelled pill.
@@ -885,13 +891,15 @@ body {
   border-radius: 50%;
   background: #dcdcdc;
   object-fit: cover;
-  transform: translate(-50%, -50%) scale(0);
+  --mx: 0px; /* magnetic offset, set from JS */
+  --my: 0px;
+  transform: translate(calc(-50% + var(--mx)), calc(-50% + var(--my))) scale(0);
   opacity: 0;
-  transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1),
+  transition: transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1),
     opacity 0.4s ease;
 }
 .team-people.is-in .team-circle {
-  transform: translate(-50%, -50%) scale(1);
+  transform: translate(calc(-50% + var(--mx)), calc(-50% + var(--my))) scale(1);
   opacity: 1;
 }
 /* Staggered pop-in order. */
@@ -930,12 +938,13 @@ body {
  * Cursor reads Prev/Next over the top/bottom of the card.
  * ==================================================================== */
 .app-steps {
+  position: relative; /* zones below are positioned to the whole module */
   display: grid;
   grid-template-columns: 1fr 1fr;
   min-height: 100vh;
 }
 .app-steps__left {
-  background: var(--fis-offwhite);
+  background: var(--fis-white);
   color: var(--fis-navy);
   display: flex;
   flex-direction: column;
@@ -984,28 +993,33 @@ body {
   inset: 0;
   display: flex;
   flex-direction: column;
-  background: #d9d9d9;
+  background: var(--fis-white);
   border-radius: 20px;
   padding: clamp(1.75rem, 3vw, 2.75rem);
   opacity: 0;
-  transform: translateY(16px) scale(0.98);
-  transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transform: translateY(40px) scale(0.9); /* waiting below, ready to rise in */
+  transition: opacity 0.55s ease, transform 0.6s cubic-bezier(0.22, 0.61, 0.36, 1);
   pointer-events: none;
 }
 .app-card.is-active {
   opacity: 1;
-  transform: none;
+  transform: translateY(0) scale(1);
+}
+/* Outgoing card rises up and shrinks as it fades out. */
+.app-card.is-exiting {
+  opacity: 0;
+  transform: translateY(-40px) scale(0.9);
 }
 .app-card__tag {
   align-self: flex-start;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
-  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  font-size: 0.92rem;
   font-weight: 500;
-  color: #fff;
-  background: var(--fis-navy);
+  color: var(--fis-navy);
+  background: #ece8ef;
   border-radius: 8px;
-  padding: 0.5rem 0.85rem;
+  padding: 0.55rem 1rem;
   margin-bottom: auto;
 }
 .app-card__heading {
@@ -1063,6 +1077,167 @@ body {
 
 @media (max-width: 820px) {
   .app-steps {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==================================================================== *
+ * Application form — grey section, intro left, fields right.
+ * ==================================================================== */
+.apply-form {
+  position: relative;
+  overflow: hidden;
+  background: var(--fis-offwhite);
+  color: var(--fis-navy);
+  padding: clamp(3rem, 7vw, 7rem) 0;
+}
+/* Subtle, ever-moving wash of extremely light green + purple over the grey. */
+.apply-form::before {
+  content: "";
+  position: absolute;
+  inset: -25%;
+  background:
+    radial-gradient(38% 38% at 22% 28%, rgba(75, 205, 62, 0.12), transparent 70%),
+    radial-gradient(42% 42% at 80% 72%, rgba(67, 28, 91, 0.1), transparent 72%);
+  filter: blur(40px);
+  animation: applyDrift 20s ease-in-out infinite alternate;
+  pointer-events: none;
+  z-index: 0;
+}
+@keyframes applyDrift {
+  from { transform: translate(-4%, -3%) scale(1); }
+  to { transform: translate(5%, 4%) scale(1.12); }
+}
+.apply-form__inner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr; /* 50/50 — form starts at screen centre */
+  align-items: start;
+}
+.apply-form__intro {
+  padding-left: clamp(2.5rem, 6vw, 7rem);
+  padding-right: clamp(2rem, 4vw, 4rem);
+}
+.apply-form__form {
+  padding-left: 0; /* flush to the 50% split, aligning with the block above */
+  padding-right: clamp(2.5rem, 6vw, 7rem);
+}
+
+.apply-form__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.field label {
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+.field input {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  color: var(--fis-navy);
+  background: var(--fis-white);
+  border: 1px solid rgba(29, 31, 72, 0.16);
+  border-radius: 12px;
+  padding: 1rem 1.15rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.field input::placeholder {
+  color: #9a9aa8;
+}
+.field input:focus {
+  outline: none;
+  border-color: var(--fis-green);
+  box-shadow: 0 0 0 3px rgba(75, 205, 62, 0.18);
+}
+
+/* File upload */
+.file-field {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: var(--fis-white);
+  border: 1px dashed rgba(29, 31, 72, 0.28);
+  border-radius: 12px;
+  padding: 0.75rem 0.85rem;
+  cursor: pointer;
+}
+.file-field input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.file-field__btn {
+  flex: 0 0 auto;
+  font-weight: 500;
+  font-size: 0.9rem;
+  color: var(--fis-navy);
+  background: #ece8ef;
+  border-radius: 8px;
+  padding: 0.55rem 1rem;
+}
+.file-field__name {
+  color: var(--fis-muted);
+  font-size: 0.95rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apply-form__note {
+  color: var(--fis-muted);
+  font-size: 0.85rem;
+  line-height: 1.6;
+  margin: 0.25rem 0 0;
+}
+.apply-form__note a {
+  color: var(--fis-navy);
+  text-decoration: underline;
+}
+.apply-form__i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  font-size: 0.65rem;
+  font-style: italic;
+  margin-right: 0.4rem;
+  vertical-align: middle;
+}
+
+/* Green fill, darker green on hover — same as the fixed CTA. */
+.apply-form__submit {
+  align-self: flex-start;
+  margin-top: 0.75rem;
+  padding: 1rem 2.2rem;
+  border: none;
+  border-radius: 999px;
+  background: var(--fis-green);
+  color: var(--fis-navy);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 1rem;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(75, 205, 62, 0.28);
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+.apply-form__submit:hover {
+  background: #37a92c;
+}
+
+@media (max-width: 820px) {
+  .apply-form__inner {
     grid-template-columns: 1fr;
   }
 }

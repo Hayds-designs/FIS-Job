@@ -7,7 +7,7 @@
   </head>
   <body>
     <!-- Hero: cursor-reactive navy/green gradient; title fades in as it darkens -->
-    <section class="hero" id="hero" data-cta="Apply now" data-cta-target="job">
+    <section class="hero" id="hero" data-cta="Apply now" data-cta-target="apply">
       <div class="hero__bg" id="hero-bg">
         <span class="blob blob--a"></span>
         <span class="blob blob--b"></span>
@@ -35,7 +35,7 @@
     </section>
 
     <!-- Job description: left-aligned copy + sticky detail/apply sidebar -->
-    <section class="job" id="job" data-cta="Apply now" data-cta-target="job">
+    <section class="job" id="job" data-cta="Apply now" data-cta-target="apply">
       <div class="job__grid">
         <div class="job__body">
           <dl class="job__facts">
@@ -130,7 +130,7 @@
     </section>
 
     <!-- Application steps: white left (intro), navy right (grey step cards) -->
-    <section class="app-steps" id="steps" data-cta="Apply now" data-cta-target="job">
+    <section class="app-steps" id="steps" data-cta="Apply now" data-cta-target="apply">
       <div class="app-steps__left">
         <p class="app-steps__eyebrow">How it works</p>
         <h2 class="app-steps__heading">The application steps</h2>
@@ -176,9 +176,6 @@
             </p>
           </article>
 
-          <!-- Hover zones: top = previous, bottom = next (drive cursor + click) -->
-          <button class="app-steps__zone app-steps__zone--prev" data-cursor-label="Prev" aria-label="Previous step"></button>
-          <button class="app-steps__zone app-steps__zone--next" data-cursor-label="Next" aria-label="Next step"></button>
         </div>
 
         <div class="app-steps__dots" aria-hidden="true">
@@ -187,6 +184,62 @@
           <span class="app-steps__dot"></span>
           <span class="app-steps__dot"></span>
         </div>
+      </div>
+
+      <!-- Hover zones span the whole module: top half = Prev, bottom half = Next -->
+      <button class="app-steps__zone app-steps__zone--prev" data-cursor-label="Prev" aria-label="Previous step"></button>
+      <button class="app-steps__zone app-steps__zone--next" data-cursor-label="Next" aria-label="Next step"></button>
+    </section>
+
+    <!-- Application form -->
+    <section class="apply-form" id="apply" data-cta="Apply now" data-cta-target="apply">
+      <div class="apply-form__inner">
+        <div class="apply-form__intro">
+          <h2 class="app-steps__heading">Apply for this role</h2>
+          <p class="app-steps__body">
+            Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do
+            eiusmod tempor incididunt ut labore et dolore magna aliqua.
+          </p>
+        </div>
+
+        <form class="apply-form__form" novalidate>
+          <div class="field">
+            <label for="af-first">First name(s)</label>
+            <input id="af-first" type="text" placeholder="Enter your first name(s)" />
+          </div>
+          <div class="field">
+            <label for="af-surname">Surname</label>
+            <input id="af-surname" type="text" placeholder="Enter your surname" />
+          </div>
+          <div class="field">
+            <label for="af-preferred">Preferred name</label>
+            <input id="af-preferred" type="text" placeholder="Enter your preferred name" />
+          </div>
+          <div class="field">
+            <label for="af-email">Email address</label>
+            <input id="af-email" type="email" placeholder="Enter your email address" />
+          </div>
+          <div class="field">
+            <label for="af-phone">Phone number</label>
+            <input id="af-phone" type="tel" placeholder="Enter your phone number" />
+          </div>
+          <div class="field">
+            <label for="af-cv">Upload CV</label>
+            <label class="file-field" for="af-cv">
+              <input id="af-cv" type="file" accept=".pdf,.doc,.docx" />
+              <span class="file-field__btn">Choose file</span>
+              <span class="file-field__name">No file selected</span>
+            </label>
+          </div>
+
+          <p class="apply-form__note">
+            <span class="apply-form__i" aria-hidden="true">i</span>
+            All fields are required. By submitting you agree to the
+            <a href="#">Terms &amp; Conditions</a> and <a href="#">Privacy Policy</a>.
+          </p>
+
+          <button type="submit" class="apply-form__submit">Submit application</button>
+        </form>
       </div>
     </section>
 

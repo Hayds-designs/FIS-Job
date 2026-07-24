@@ -12,6 +12,15 @@ export function initAnchoredCTA() {
   // Where the device conceptually "reads" the page (near the bottom).
   const readingLine = () => window.innerHeight * 0.78;
 
+  // In the application area the CTA shrinks to a tiny dot (you're already there).
+  const applyEl = document.getElementById("apply");
+  const inApply = () => {
+    if (!applyEl) return false;
+    const r = applyEl.getBoundingClientRect();
+    const line = readingLine();
+    return r.top <= line && r.bottom >= line;
+  };
+
   let current = null;
   let currentLabel = null;
   let rollTimer = null;
@@ -47,6 +56,15 @@ export function initAnchoredCTA() {
   }
 
   function update() {
+    // Inside the application form: shrink to a tiny dot, no label.
+    if (inApply()) {
+      cta.classList.add("mini");
+      cta.classList.remove("expanded");
+      current = applyEl;
+      currentLabel = null;
+      return;
+    }
+    cta.classList.remove("mini");
     const s = pickSection();
     if (s === current) return;
     current = s;
