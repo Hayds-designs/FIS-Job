@@ -298,6 +298,9 @@ body {
   z-index: 10;
 }
 .nav-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   width: 3rem;
   height: 3rem;
   border-radius: 50%;
@@ -312,10 +315,30 @@ body {
   cursor: pointer;
   display: grid;
   place-items: center;
-  transition: background 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s;
+  transition: border-color 0.2s, color 0.2s, opacity 0.2s;
+}
+/* Soft green gradient wash on hover, matching the CTA (fades up from the
+   bottom). z-index:-1 keeps it above the glass but below the arrow. */
+.nav-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 100%,
+    rgba(75, 205, 62, 0.95),
+    rgba(75, 205, 62, 0.3) 45%,
+    rgba(75, 205, 62, 0) 75%
+  );
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  z-index: -1;
+  pointer-events: none;
+}
+.nav-btn:hover:not(:disabled)::before {
+  opacity: 1;
 }
 .nav-btn:hover:not(:disabled) {
-  background: var(--fis-green); /* green accent for interactive state */
   border-color: var(--fis-green);
   color: var(--fis-navy);
 }
@@ -329,11 +352,16 @@ body {
  * ==================================================================== */
 .hero {
   position: relative;
-  /* Taller than the viewport so the gradient continues below the fold and
-     shows through the job section's domed reveal (the job overlaps it). */
-  height: calc(100vh + var(--hero-extend));
+  /* Scroll room for the pin to warp its curved bottom before it releases. */
+  height: 150vh;
+  background: var(--fis-offwhite); /* what the curved bottom reveals → into the job */
+}
+.hero__pin {
+  position: sticky;
+  top: 0;
+  height: 100vh;
   overflow: hidden;
-  background: var(--fis-navy); /* navy base — no black */
+  background: #080a1c; /* dark navy base — the aurora rolls over it */
 }
 
 /* Fields that expand the custom cursor into a labelled pill. */
@@ -357,93 +385,28 @@ body {
   color: var(--fis-green);
 }
 
-/* Moving gradient: soft blurred blobs over the navy base. Each blob's
-   transform (constant drift + cursor warp) is driven per-frame in hero.js,
-   so no CSS animation here — a CSS animation would override the inline
-   transform the JS sets. */
-.hero__bg {
+/* Hero gradient — the gradflow WebGL mesh (its canvas is mounted here). */
+.hero__gradient {
   position: absolute;
-  inset: -15%;
-  filter: blur(70px) saturate(1.15);
-  /* On first load the gradient is brighter, then dims as the hero content
-     fades in. (Motion itself is JS-driven and always running.) */
-  animation: heroBgIntro 2.4s ease-out forwards;
+  inset: 0;
+  z-index: 0;
 }
-@keyframes heroBgIntro {
-  from { filter: blur(70px) saturate(1.55) brightness(1.55); }
-  to { filter: blur(70px) saturate(1.15) brightness(1); }
-}
-.blob {
-  position: absolute;
-  border-radius: 50%;
-  will-change: transform;
-}
-.blob--a {
-  width: 70vmax;
-  height: 70vmax;
-  left: -12%;
-  top: -22%;
-  background: radial-gradient(circle at center, #34386f 0%, rgba(52, 56, 111, 0) 70%);
-  opacity: 0.85;
-}
-.blob--b {
-  width: 62vmax;
-  height: 62vmax;
-  right: -16%;
-  top: 6%;
-  background: radial-gradient(circle at center, #431c5b 0%, rgba(67, 28, 91, 0) 70%);
-  opacity: 0.9;
-}
-.blob--c {
-  width: 66vmax;
-  height: 66vmax;
-  left: 18%;
-  bottom: -32%;
-  background: radial-gradient(circle at center, #34386f 0%, rgba(52, 56, 111, 0) 70%);
-  opacity: 0.8;
-}
-
-/* Darkening overlay that fades in on load for title readability. */
-.hero__darken {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 100vh; /* readability vignette over the first viewport only */
-  pointer-events: none;
-  background: radial-gradient(
-    120% 120% at 50% 45%,
-    rgba(29, 31, 72, 0) 0%,
-    rgba(29, 31, 72, 0.35) 65%,
-    rgba(29, 31, 72, 0.62) 100%
-  );
-  opacity: 0;
-  animation: heroDarken 2s ease 0.3s forwards;
-}
-@keyframes heroDarken {
-  to { opacity: 1; }
+.hero__gradient canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .hero__content {
-  /* Centred in the FIRST viewport (not the taller hero box). */
+  /* Centred in the pinned viewport. */
   position: absolute;
-  top: 50vh;
+  top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 2;
   width: min(1100px, 92vw);
   text-align: center;
   padding: 0 2rem;
-}
-.hero__eyebrow {
-  color: var(--fis-green);
-  text-transform: uppercase;
-  letter-spacing: 0.28em;
-  font-size: 0.8rem;
-  font-weight: 500; /* Medium */
-  margin: 0 0 1.3rem;
-  opacity: 0;
-  animation: heroFade 1s ease 0.5s forwards;
 }
 .hero__title {
   color: #fff;
@@ -454,14 +417,18 @@ body {
   margin: 0;
   opacity: 0;
   transform: translateY(14px);
+  filter: blur(16px);
   animation: heroRise 1.2s cubic-bezier(0.22, 0.61, 0.36, 1) 0.7s forwards;
 }
 .hero__location {
   color: rgba(255, 255, 255, 0.75);
   font-size: 20px;
   margin: 1.5rem auto 0;
+  /* Hug the text so the hover/click area matches the words, not the column. */
+  width: fit-content;
   max-width: 40ch;
   opacity: 0;
+  filter: blur(10px);
   animation: heroFade 1s ease 1s forwards;
 }
 .hero__meta {
@@ -475,6 +442,7 @@ body {
   color: rgba(255, 255, 255, 0.75);
   font-size: 20px;
   opacity: 0;
+  filter: blur(10px);
   animation: heroFade 1s ease 1.15s forwards;
 }
 .hero__meta li {
@@ -485,45 +453,6 @@ body {
   color: rgba(255, 255, 255, 0.45); /* field label */
 }
 
-/* "Built by people" — brand circles + overlapping people photos. */
-.hero__people {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-top: 2rem;
-  opacity: 0;
-  animation: heroFade 1s ease 1.25s forwards;
-}
-.hero__people-dot,
-.hero__people-face {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  flex: 0 0 auto;
-  position: relative;
-  transition: transform 0.25s ease;
-}
-/* Start stacked tighter on load, then spread to the resting overlap. */
-.hero__people > * + * {
-  margin-left: -14px;
-  animation: peopleSpread 0.8s cubic-bezier(0.22, 0.61, 0.36, 1) 1.3s both;
-}
-@keyframes peopleSpread {
-  from { margin-left: -36px; }
-  to { margin-left: -14px; }
-}
-.hero__people-dot--grey {
-  background: #59595c;
-}
-.hero__people-dot--navy {
-  background: #2e3168;
-}
-.hero__people-dot--green {
-  background: var(--fis-green);
-}
-.hero__people-face {
-  object-fit: cover;
-}
 /* --- Apply button: green pill, dotted arrow, purple wipe + squarer on hover --- */
 .btn-apply {
   position: relative;
@@ -568,10 +497,10 @@ body {
 }
 
 @keyframes heroFade {
-  to { opacity: 1; }
+  to { opacity: 1; filter: blur(0); }
 }
 @keyframes heroRise {
-  to { opacity: 1; transform: translateY(0); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
 }
 
 /* ==================================================================== *
@@ -589,9 +518,12 @@ body {
   min-width: 28px;
   padding: 0;
   border-radius: 50%;
-  background: var(--fis-green);
+  /* Glass + green tint are layered in ::before / ::after (see below). */
+  background: transparent;
   color: var(--fis-navy);
   border: none;
+  /* Soft neutral drop shadow to lift the pill off the page. */
+  box-shadow: 0 4px 14px rgba(29, 31, 72, 0.1);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -599,21 +531,55 @@ body {
   overflow: hidden;
   white-space: nowrap;
   font-family: var(--font-sans);
-  box-shadow: 0 8px 24px rgba(75, 205, 62, 0.4);
   transition: height 0.55s cubic-bezier(0.19, 1, 0.22, 1),
     width 0.55s cubic-bezier(0.19, 1, 0.22, 1),
     min-width 0.55s cubic-bezier(0.19, 1, 0.22, 1),
     padding 0.55s cubic-bezier(0.19, 1, 0.22, 1),
     border-radius 0.55s cubic-bezier(0.19, 1, 0.22, 1),
-    background 0.3s ease, color 0.3s ease, box-shadow 0.4s ease;
+    background 0.3s ease, color 0.3s ease;
 }
-#anchor-cta:hover {
-  background: #37a92c; /* darker green on hover */
+/* Bottom layer: a soft green gradient that washes up from the bottom on
+   hover. It sits BEHIND the glass (::after) so the backdrop blur diffuses it
+   into a soft tint rather than a hard gradient. */
+#anchor-cta::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  /* Radial glow centred on the pointer (--mx/--my set in cta.js), so the
+     greenest point tracks the cursor across the pill. */
+  background: radial-gradient(
+    circle at var(--mx, 50%) var(--my, 100%),
+    rgba(75, 205, 62, 0.95),
+    rgba(75, 205, 62, 0.3) 45%,
+    rgba(75, 205, 62, 0) 75%
+  );
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+#anchor-cta:hover::before {
+  opacity: 1;
+}
+/* Top layer: the frosted white glass. Its backdrop blur softens both the page
+   behind the button AND the green gradient above, so the tint reads gently. */
+#anchor-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.6);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  pointer-events: none;
 }
 #anchor-cta .anchor-cta__label {
-  font-size: 15px;
-  font-weight: 500; /* Medium */
-  letter-spacing: -0.01em;
+  position: relative;
+  z-index: 2;
+  font-size: 13px;
+  font-weight: 700; /* Bold */
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   opacity: 0;
   transition: opacity 0.3s ease 0.12s;
   display: flex;
@@ -634,7 +600,7 @@ body {
   transition: none;
 }
 #anchor-cta.expanded {
-  height: 56px;
+  height: 48px;
   width: auto;
   min-width: 200px;
   padding: 0 30px;
@@ -642,9 +608,6 @@ body {
 }
 #anchor-cta.expanded .anchor-cta__label {
   opacity: 1;
-}
-#anchor-cta.pulse {
-  box-shadow: 0 10px 30px rgba(75, 205, 62, 0.55);
 }
 /* In the application area, shrink to a tiny 12px green dot. */
 #anchor-cta.mini {
@@ -672,7 +635,10 @@ body {
 .fis-cursor.is-visible {
   opacity: 1;
 }
-/* Sits below-right of the native pointer so both stay visible. */
+/* Sits below-right of the native pointer so both stay visible. A softened
+   translucent green (frosted via backdrop blur) rather than solid green; an
+   8px corner radius so the expanded pill reads as a rounded rectangle (the
+   12px resting dot stays circular since the radius exceeds its half-size). */
 .fis-cursor__pill {
   position: absolute;
   left: 16px;
@@ -684,11 +650,12 @@ body {
   max-width: 12px;
   height: 12px;
   padding: 0;
-  border-radius: 999px;
-  background: var(--fis-green);
+  border-radius: 8px;
+  background: rgba(75, 205, 62, 0.5);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
   overflow: hidden;
   white-space: nowrap;
-  box-shadow: 0 3px 10px rgba(75, 205, 62, 0.4);
   transition: max-width 0.28s cubic-bezier(0.4, 0, 0.2, 1),
     height 0.22s ease, padding 0.22s ease, top 0.22s ease;
 }
@@ -701,7 +668,7 @@ body {
   opacity: 0;
   transition: opacity 0.18s ease;
 }
-/* Expanded button state on hover of [data-cursor-label] elements. */
+/* Expanded pill state on hover of [data-cursor-label] elements. */
 .fis-cursor.is-hover .fis-cursor__pill {
   height: 34px;
   max-width: 260px;
@@ -711,10 +678,9 @@ body {
 .fis-cursor.is-hover .fis-cursor__label {
   opacity: 1;
 }
-/* Expand leftward when near the right edge. */
-.fis-cursor.flip .fis-cursor__pill {
-  left: auto;
-  right: 16px;
+/* White label over the dark hero. */
+.fis-cursor.on-dark .fis-cursor__label {
+  color: #fff;
 }
 /* Touch devices: no custom cursor. */
 @media (hover: none) {
@@ -728,21 +694,47 @@ body {
  * ==================================================================== */
 .job {
   position: relative;
-  z-index: 1; /* sits above the hero so the reveal shows gradient behind */
-  /* Overlap the hero's extension AND peek up into the hero at rest. */
-  margin-top: calc(-1 * (var(--hero-extend) + var(--peek)));
   background: var(--fis-offwhite);
   color: var(--fis-navy);
-  /* Same left/right margins as the other modules (app-steps, form).
-     Extra top space so the domed reveal curve clears the content + card. */
-  padding: clamp(5rem, 15vh, 12rem) clamp(2.5rem, 6vw, 7rem)
+  /* Same left/right margins as the other modules (app-steps, form). Extra top
+     space so there's a clear gap between the hero and the content below. */
+  padding: clamp(6rem, 14vh, 11rem) clamp(2.5rem, 6vw, 7rem)
     clamp(3rem, 7vw, 7rem);
 }
 .job__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
+  /* Bigger card on wider screens, shrinking before it stacks at ≤820px. */
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 28vw, 440px);
   gap: clamp(2.5rem, 6vw, 6rem);
   align-items: start;
+}
+
+/* Scroll reveal: the job copy blocks + the card blur/fade up as they enter the
+   viewport, mirroring the hero's load-in. `.is-in` is toggled in main.js via an
+   IntersectionObserver. Initial (hidden) state lives here so there's no flash
+   before the JS runs. */
+.job__body > *,
+.job__carousel {
+  opacity: 0;
+  filter: blur(12px);
+  transform: translateY(16px);
+  transition: opacity 0.9s ease, filter 0.9s ease,
+    transform 0.9s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.job__body > *.is-in,
+.job__carousel.is-in {
+  opacity: 1;
+  filter: blur(0);
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .job__body > *,
+  .job__carousel {
+    opacity: 1;
+    filter: none;
+    transform: none;
+    transition: none;
+  }
 }
 
 /* --- Left: the description copy --- */
@@ -763,13 +755,25 @@ body {
   letter-spacing: 0.14em;
   font-size: 0.72rem;
   font-weight: 500;
-  color: var(--fis-green);
+  color: rgba(29, 31, 72, 0.5); /* navy 50% */
   margin-bottom: 0.35rem;
 }
 .job__facts dd {
   margin: 0;
   font-size: 1.05rem;
   color: var(--fis-navy);
+}
+/* Inside the sticky card the facts stack vertically with tighter spacing and
+   no heavy divider (the card is narrow). */
+.job__card .job__facts {
+  flex-direction: column;
+  gap: 1rem;
+  margin: 1.25rem 0 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.job__card .job__facts dd {
+  font-size: 0.95rem;
 }
 .job__body h2 {
   font-weight: 300; /* Light */
@@ -808,24 +812,239 @@ body {
   position: sticky;
   top: clamp(2rem, 9vh, 7rem);
 }
+
+/* --- Card carousel: stacked cards, left/right hover zones, dots. The active
+   card sits in front; the other two peek behind it, offset right and scaled
+   down (--stack = steps behind the active, set in main.js), signalling there
+   are cards to cycle through. --- */
+.job__cards {
+  position: relative;
+  display: grid; /* stack all cards in one cell → sizes to the tallest */
+}
+.job__cards > .job__card {
+  grid-area: 1 / 1; /* every card shares the single grid cell */
+  transform: translateX(calc(var(--stack, 0) * 22px))
+    scale(calc(1 - var(--stack, 0) * 0.045));
+  z-index: calc(10 - var(--stack, 0));
+  transition: transform 0.55s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.job__card:not(.is-active) {
+  pointer-events: none;
+}
+/* Subtle surface tints borrowed from the benefits cards (About stays white). */
+.job__cards > .job__card:nth-of-type(2) {
+  background: #ece8ef; /* Steps — subtle purple */
+}
+.job__cards > .job__card:nth-of-type(3) {
+  background: #edfaec; /* Team — subtle green */
+}
+
+/* --- Stats card: big figure + description, then a waffle dot-grid where the
+   filled dots (solid 431C5B) visualise the percentage against light purple. --- */
+.stat__figure {
+  margin: 0;
+  font-weight: 300; /* Light */
+  font-size: 3.25rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #431c5b;
+}
+.stat__desc {
+  margin: 0.75rem 0 0;
+  font-size: 1.05rem;
+  line-height: 1.4;
+  font-weight: 300; /* Light */
+  color: var(--fis-navy);
+}
+.job__card--stat {
+  display: flex;
+  flex-direction: column;
+}
+.stat__waffle {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 5px;
+  /* Clear gap below the copy (and makes the card taller). */
+  margin-top: clamp(2.75rem, 6vh, 4.5rem);
+}
+.stat__dot {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #d6cadf; /* light purple — not yet filled */
+}
+/* Filled (dark) dots pop in one by one, ordered by --order, when the Stats
+   card appears (.is-filling toggled in main.js). */
+.stat__waffle.is-filling .stat__dot.is-target {
+  animation: dotFill 0.18s ease both;
+  animation-delay: calc(var(--order) * 12ms);
+}
+@keyframes dotFill {
+  from {
+    background: #d6cadf;
+    transform: scale(0.55);
+  }
+  to {
+    background: #431c5b;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stat__waffle.is-filling .stat__dot.is-target {
+    animation: none;
+    background: #431c5b;
+  }
+}
+
+/* --- Team card: team photos float around inside the card with light physics
+   (drift + cursor repulsion + bouncing), driven in main.js. --- */
+.job__card--team {
+  display: flex;
+  flex-direction: column;
+}
+.team-float {
+  position: relative;
+  flex: 1;
+  min-height: 280px;
+  overflow: hidden;
+}
+.team-float__item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+.team-float__item img {
+  display: block;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+  transform: scale(0);
+  opacity: 0;
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 0.35s ease;
+}
+/* White "Team" pill — a rounded rectangle that bounces with the circles. */
+.team-float__pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 124px;
+  height: 56px;
+  border-radius: 999px;
+  background: var(--fis-white);
+  color: var(--fis-navy);
+  font-weight: 600;
+  font-size: 1.1rem;
+  transform: scale(0) rotate(4deg);
+  opacity: 0;
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 0.35s ease;
+}
+/* "Propagate" the circles + pill in when the card is in focus. */
+.team-float.is-live .team-float__item img {
+  transform: scale(1);
+  opacity: 1;
+}
+.team-float.is-live .team-float__pill {
+  transform: scale(1) rotate(4deg);
+  opacity: 1;
+}
+
+/* Invisible full-card hover-zone (advances to the next card, above the stack). */
+.job__zone {
+  position: absolute;
+  inset: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  z-index: 20;
+}
+
+/* Auto-cycle timeline below the cards: the active card's title, then numbers
+   with a filling bar (built in main.js) sitting after the active number. */
+.job__timeline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.job__timeline-title {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--fis-navy);
+}
+.job__timeline-track {
+  flex: 0 0 50%; /* sits on the right of the column at ~half width */
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.job__timeline-pause {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--fis-navy);
+}
+.job__timeline-pause svg {
+  display: block;
+  width: 13px;
+  height: 13px;
+}
+.job__timeline-num {
+  flex: 0 0 auto;
+  font-size: 0.95rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: rgba(29, 31, 72, 0.35);
+  transition: color 0.3s ease;
+}
+.job__timeline-num.is-active {
+  color: var(--fis-navy);
+}
+.job__timeline-bar {
+  flex: 1 1 auto;
+  min-width: 24px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(29, 31, 72, 0.15);
+  overflow: hidden;
+}
+.job__timeline-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--fis-navy);
+}
 .job__card {
-  --pad: clamp(1.5rem, 2vw, 2.25rem);
+  --pad: 24px;
   background: var(--fis-white);
   border-radius: 18px;
   overflow: hidden;
   padding: var(--pad);
-  /* Keeps the white card legible against the near-white section. */
-  box-shadow: 0 10px 30px rgba(29, 31, 72, 0.08);
   border: 1px solid rgba(29, 31, 72, 0.06);
 }
 /* Image at the top of the card, padded within the card with rounded corners. */
 .job__card-image {
   display: block;
-  width: 100%;
   height: 160px;
   object-fit: cover;
   border-radius: 12px;
-  margin-bottom: var(--pad);
+  /* Break out of the card's --pad so the image sits 16px from the card edges
+     and fills that width; text below keeps the fuller --pad. */
+  width: calc(100% + 2 * (var(--pad) - 16px));
+  margin: calc(16px - var(--pad)) calc(16px - var(--pad)) var(--pad);
 }
 .job__card-eyebrow {
   text-transform: uppercase;
@@ -843,7 +1062,7 @@ body {
   margin: 0 0 1rem;
 }
 .job__card-location {
-  color: var(--fis-muted);
+  color: rgba(29, 31, 72, 0.5); /* navy 50% */
   font-size: 0.92rem;
   line-height: 1.55;
   margin: 0 0 1.5rem;
@@ -954,174 +1173,247 @@ body {
  * Application steps — white left (intro), navy right (grey step cards).
  * Cursor reads Prev/Next over the top/bottom of the card.
  * ==================================================================== */
+/* Pinned scrollytelling: tall section, sticky pin; scroll advances the active
+   step (left list) and swaps the right content. */
 .app-steps {
-  position: relative; /* zones below are positioned to the whole module */
+  position: relative;
+  height: 460vh; /* reserved scroll for the 6 steps */
+  background: var(--fis-offwhite); /* page grey */
+  color: var(--fis-navy);
+}
+.app-steps__pin {
+  position: sticky;
+  top: 0;
+  height: 100vh;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  min-height: 100vh;
 }
-.app-steps__left {
-  background: var(--fis-white);
-  color: var(--fis-navy);
+/* Left: the big Step 1–6 list. All steps stay in place; only opacity changes
+   between the active (filled) step and the static (50%) ones. */
+.app-steps__nav {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
   padding: clamp(2.5rem, 6vw, 7rem);
 }
-.app-steps__eyebrow {
-  text-transform: uppercase;
-  letter-spacing: 0.22em;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--fis-green);
-  margin: 0 0 1.25rem;
-}
-.app-steps__heading {
-  font-weight: 300;
-  font-size: clamp(2.2rem, 4vw, 3.6rem);
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-  margin: 0 0 1.5rem;
-}
-.app-steps__body {
-  color: var(--fis-muted);
-  font-size: clamp(1rem, 1.3vw, 1.2rem);
-  line-height: 1.65;
-  margin: 0;
-  max-width: 42ch;
-}
-
-.app-steps__right {
-  position: relative;
-  background: var(--fis-navy);
-  display: flex;
-  flex-direction: column; /* stage, then dots below */
-  align-items: center;
-  justify-content: center;
-  gap: 2rem;
-  padding: clamp(2.5rem, 5vw, 6rem);
-}
-.app-steps__stage {
-  position: relative;
-  width: min(100%, 520px);
-  aspect-ratio: 4 / 3;
-}
-/* Grey step cards, cross-faded. */
-.app-card {
+/* Section heading, top-left; aligned to the card counter (card 16px margin +
+   its padding-top) so the two read in-line. Same style as the benefits label. */
+.app-steps__label {
   position: absolute;
-  inset: 0;
+  top: calc(16px + clamp(2rem, 4vw, 4rem));
+  left: clamp(2.5rem, 6vw, 7rem);
+  margin: 0;
+}
+.steps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.steps-list__item {
+  font-weight: 300;
+  font-size: clamp(3rem, 6vw, 6rem); /* bigger than the descriptions */
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  color: var(--fis-navy);
+  opacity: 0.3;
+  transition: opacity 0.35s ease, color 0.35s ease;
+}
+.steps-list__item.is-active {
+  opacity: 1;
+  color: var(--fis-green);
+}
+/* Right: a white rounded card that fills the column with 16px gaps (top/bottom/
+   right); the active step's message cross-fades inside it, footer pinned below. */
+.app-steps__panel {
   display: flex;
   flex-direction: column;
+  margin: 16px 16px 16px 0;
+  padding: clamp(2rem, 4vw, 4rem);
   background: var(--fis-white);
-  border-radius: 20px;
-  padding: clamp(1.75rem, 3vw, 2.75rem);
+  border-radius: 28px;
+  cursor: pointer; /* click → next step */
+}
+/* Counter, top-left of the card (updated per active step in main.js). */
+.app-steps__count {
+  align-self: flex-start;
+}
+.app-steps__panel-inner {
+  flex: 1;
+  display: grid;
+  align-content: center;
+}
+.step-panel {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
   opacity: 0;
-  transform: translateY(40px) scale(0.9); /* waiting below, ready to rise in */
-  transition: opacity 0.55s ease, transform 0.6s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transform: translateY(16px);
+  transition: opacity 0.4s ease,
+    transform 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
   pointer-events: none;
 }
-.app-card.is-active {
+.step-panel.is-active {
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: none;
+  pointer-events: auto;
 }
-/* Outgoing card rises up and shrinks as it fades out. */
-.app-card.is-exiting {
-  opacity: 0;
-  transform: translateY(-40px) scale(0.9);
-}
-.app-card__tag {
-  align-self: flex-start;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.92rem;
-  font-weight: 500;
-  color: var(--fis-navy);
-  background: #ece8ef;
-  border-radius: 8px;
-  padding: 0.55rem 1rem;
-  margin-bottom: auto;
-}
-.app-card__heading {
+.step-panel__heading {
   font-weight: 300;
-  font-size: clamp(1.6rem, 2.6vw, 2.3rem);
-  letter-spacing: -0.01em;
-  line-height: 1.1;
-  color: var(--fis-navy);
-  margin: 1.5rem 0 0.75rem;
-}
-.app-card__body {
-  color: #444;
-  font-size: clamp(0.95rem, 1.15vw, 1.1rem);
-  line-height: 1.6;
+  font-size: clamp(2.25rem, 3.9vw, 4rem); /* same as the benefits card heading */
+  line-height: 1.05;
+  letter-spacing: -0.02em;
   margin: 0;
-}
-
-/* Invisible top/bottom hover-zones over the card. */
-.app-steps__zone {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 50%;
-  border: none;
-  background: transparent;
-  padding: 0;
-  cursor: pointer;
-  z-index: 3;
-}
-.app-steps__zone--prev { top: 0; }
-.app-steps__zone--next { bottom: 0; }
-.app-steps__zone:disabled { cursor: default; }
-
-/* Progress dots on the right edge. */
-.app-steps__dots {
-  display: flex;
-  flex-direction: row; /* horizontal, below the cards */
-  justify-content: center;
-  gap: 0.6rem;
-}
-.app-steps__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.3);
-  transition: background 0.3s ease, transform 0.3s ease;
-}
-.app-steps__dot.is-active {
-  background: var(--fis-green);
-  transform: scale(1.35);
 }
 
 @media (max-width: 820px) {
+  /* Unpin and stack as a simple numbered list on small screens. */
   .app-steps {
+    height: auto;
+  }
+  .app-steps__pin {
+    position: static;
+    height: auto;
     grid-template-columns: minmax(0, 1fr);
+  }
+  .app-steps__nav {
+    display: none; /* the panels carry their own step numbers below */
+  }
+  .app-steps__panel {
+    margin: clamp(1.25rem, 5vw, 2rem);
+    cursor: default;
+  }
+  .app-steps__count {
+    display: none;
+  }
+  .app-steps__panel-inner {
+    display: block;
+    counter-reset: step;
+  }
+  .step-panel {
+    position: static;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+    counter-increment: step;
+    padding: 1.5rem 0;
+    border-top: 1px solid rgba(29, 31, 72, 0.12);
+  }
+  .step-panel:first-child {
+    border-top: none;
+  }
+  .step-panel__heading::before {
+    content: "Step " counter(step) " — ";
   }
 }
 
 /* ==================================================================== *
  * Application form — grey section, intro left, fields right.
  * ==================================================================== */
-.apply-form {
+/* Slide-up overlay: a white panel rises from the bottom over a blurred scrim. */
+.apply-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  visibility: hidden;
+  pointer-events: none;
+}
+.apply-overlay.is-open {
+  visibility: visible;
+  pointer-events: auto;
+}
+.apply-overlay__scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(29, 31, 72, 0.3);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.apply-overlay.is-open .apply-overlay__scrim {
+  opacity: 1;
+}
+.apply-overlay__panel {
+  --gap: 9vh; /* equal breathing room on top and both sides */
   position: relative;
-  background: #ffffff;
+  width: calc(100% - 2 * var(--gap));
+  height: calc(100vh - var(--gap));
+  background: rgba(255, 255, 255, 0.9); /* ~90% white, frosted */
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
   color: var(--fis-navy);
-  padding: clamp(3rem, 7vw, 7rem) 0;
+  border-radius: 28px 28px 0 0;
+  overflow: hidden;
+  transform: translateY(100%);
+  transition: transform 0.55s cubic-bezier(0.22, 0.61, 0.36, 1);
+  box-shadow: 0 -30px 80px rgba(29, 31, 72, 0.25);
 }
-.apply-form__inner {
-  position: relative;
-  z-index: 1;
+.apply-overlay.is-open .apply-overlay__panel {
+  transform: translateY(0);
+}
+.apply-overlay__close {
+  position: absolute;
+  top: 1.25rem;
+  right: 1.25rem;
+  z-index: 3;
+  width: 40px;
+  height: 40px;
   display: grid;
-  grid-template-columns: 1fr 1fr; /* 50/50 — form starts at screen centre */
-  align-items: start;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: rgba(29, 31, 72, 0.06);
+  color: var(--fis-navy);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s ease;
 }
-.apply-form__intro {
-  padding-left: clamp(2.5rem, 6vw, 7rem);
-  padding-right: clamp(2rem, 4vw, 4rem);
+.apply-overlay__close:hover {
+  background: rgba(29, 31, 72, 0.12);
 }
-.apply-form__form {
-  padding-left: 0; /* flush to the 50% split, aligning with the block above */
-  padding-right: clamp(2.5rem, 6vw, 7rem);
+.apply-overlay__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 100%;
 }
-
+/* Left: static heading + description + a repeat of the overview card image. */
+.apply-overlay__left {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(2.5rem, 5vw, 5.5rem);
+  overflow: hidden;
+}
+.apply-overlay__heading {
+  font-weight: 300;
+  font-size: clamp(2.2rem, 4vw, 3.6rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin: 0 0 1.5rem;
+}
+.apply-overlay__body {
+  color: var(--fis-muted);
+  font-size: clamp(1rem, 1.3vw, 1.2rem);
+  line-height: 1.65;
+  margin: 0;
+  max-width: 42ch;
+}
+.apply-overlay__image {
+  margin-top: auto;
+  width: 100%;
+  max-height: 45%;
+  object-fit: cover;
+  border-radius: 16px;
+}
+/* Right: the scrollable form column. */
+.apply-overlay__right {
+  overflow-y: auto;
+  padding: clamp(2.5rem, 5vw, 5.5rem);
+}
 .apply-form__form {
   display: flex;
   flex-direction: column;
@@ -1215,28 +1507,85 @@ body {
 }
 
 /* Green fill, darker green on hover — same as the fixed CTA. */
+/* Matches the anchored CTA exactly: frosted white glass with a cursor-tracked
+   green gradient tint behind the blur (--mx/--my set in main.js). */
 .apply-form__submit {
+  position: relative;
+  overflow: hidden;
   align-self: flex-start;
   margin-top: 0.75rem;
-  padding: 1rem 2.2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  padding: 0 2.2rem;
   border: none;
-  border-radius: 999px;
-  background: var(--fis-green);
+  border-radius: 999px; /* pill */
+  background: transparent; /* glass + tint are the ::before / ::after layers */
   color: var(--fis-navy);
+  box-shadow: 0 4px 14px rgba(29, 31, 72, 0.1);
   font-family: var(--font-sans);
-  font-weight: 500;
-  font-size: 1rem;
+  /* Match the CTA label exactly. */
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   cursor: pointer;
-  box-shadow: 0 8px 24px rgba(75, 205, 62, 0.28);
-  transition: background 0.25s ease, box-shadow 0.25s ease;
 }
-.apply-form__submit:hover {
-  background: #37a92c;
+/* Bottom layer: green gradient centred on the pointer, behind the glass. */
+.apply-form__submit::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at var(--mx, 50%) var(--my, 100%),
+    rgba(75, 205, 62, 0.95),
+    rgba(75, 205, 62, 0.3) 45%,
+    rgba(75, 205, 62, 0) 75%
+  );
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+.apply-form__submit:hover::before {
+  opacity: 1;
+}
+/* Top layer: frosted white glass diffusing the page + the green tint. */
+.apply-form__submit::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.6);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  pointer-events: none;
+}
+.apply-form__submit-label {
+  position: relative;
+  z-index: 2; /* above the glass */
 }
 
 @media (max-width: 820px) {
-  .apply-form__inner {
+  /* Panel fills the screen; columns stack and the whole panel scrolls. */
+  .apply-overlay__panel {
+    height: 100vh;
+    border-radius: 0;
+  }
+  .apply-overlay__grid {
     grid-template-columns: minmax(0, 1fr);
+    overflow-y: auto;
+  }
+  .apply-overlay__left,
+  .apply-overlay__right {
+    overflow: visible;
+  }
+  .apply-overlay__image {
+    max-height: 220px;
+    margin-top: 1.5rem;
   }
 }
 
@@ -1338,53 +1687,11 @@ body {
     margin-top: 1.75rem;
   }
 
-  /* --- Application steps: horizontal card carousel --- */
-  .app-steps__right {
-    gap: 0;
-    padding: 3rem 0; /* consistent with the benefits carousel */
-  }
-  .app-steps__stage {
-    position: static;
-    width: 100%;
-    aspect-ratio: auto;
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    gap: 1rem;
-    padding: 0 1.25rem;
-    -webkit-overflow-scrolling: touch;
-  }
-  .app-card {
-    position: relative !important;
-    inset: auto !important;
-    flex: 0 0 82%;
-    opacity: 1 !important;
-    transform: none !important;
-    scroll-snap-align: center;
-  }
-  .app-steps__zone {
-    display: none; /* swipe instead of top/bottom zones */
-  }
-  .app-steps__dots {
-    position: static;
-    transform: none;
-    flex-direction: row;
-    justify-content: center;
-    margin-top: 1.75rem;
-  }
 
-  /* --- Form: single column with normal side padding --- */
-  .apply-form {
-    padding: clamp(2.5rem, 8vw, 4rem) 0;
-  }
-  .apply-form__inner {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2rem;
-  }
-  .apply-form__intro,
-  .apply-form__form {
-    padding-left: clamp(1.25rem, 6vw, 2rem);
-    padding-right: clamp(1.25rem, 6vw, 2rem);
+  /* --- Apply overlay: tighter padding on small screens --- */
+  .apply-overlay__left,
+  .apply-overlay__right {
+    padding: clamp(1.5rem, 6vw, 2rem);
   }
 
   /* --- Team circles: smaller + pushed to the top/bottom edges --- */
@@ -1399,15 +1706,16 @@ body {
 }
 
 /* ==================================================================== *
- * Join CTA — video rises from the bottom, grows full-screen, darkens,
- * then reveals white text (scroll-driven; transforms set in main.js).
+ * CULTURE — gooey dot grid that grows/merges near the cursor
  * ==================================================================== */
-.join {
+.dotgrid {
   position: relative;
-  height: 200vh; /* reserved scroll for the reveal */
-  background: var(--fis-offwhite); /* grey block around the circular video */
+  height: 220vh; /* reserved scroll: circles grow to fill while pinned */
+  background: var(--fis-offwhite); /* page grey */
+  color: var(--fis-offwhite);
 }
-.join__pin {
+/* Pinned viewport while the reveal plays out. */
+.dotgrid__pin {
   position: sticky;
   top: 0;
   height: 100vh;
@@ -1415,52 +1723,55 @@ body {
   display: grid;
   place-items: center;
 }
-/* Full-bleed media, revealed through a circle that grows from the centre. */
-.join__reveal {
+/* The video is masked by the goo-filtered dots, so it shows through the dots
+   and merges into a blob near the cursor. */
+.dotgrid__field {
   position: absolute;
   inset: 0;
-  clip-path: circle(0px at 50% 50%); /* radius set per-frame in main.js */
   z-index: 0;
+  pointer-events: none; /* pointermove is tracked on the section */
 }
-/* Placeholder dark block; put a <video> inside when supplied. */
-.join__media {
+.dotgrid__svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.dotgrid__media {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+/* 25% black veil over the video (masked with it) for text legibility. */
+.dotgrid__media::after {
+  content: "";
   position: absolute;
   inset: 0;
-  background: #0e0f24;
+  background: rgba(0, 0, 0, 0.25);
 }
-.join__media video,
-.join__media img {
+.dotgrid__video {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
 }
-.join__darken {
-  position: absolute;
-  inset: 0;
-  background: #000; /* 50% black when the message comes in */
-  opacity: 0; /* driven per-frame in main.js */
+/* Smoothly ease each mask circle's radius as it grows near the cursor. */
+#dotmask-dots circle {
+  transition: r 0.18s ease-out;
+  will-change: r;
 }
-.join__content {
+.dotgrid__content {
   position: relative;
   z-index: 2;
-  text-align: center;
-  color: #fff;
-  max-width: 720px;
+  max-width: min(1600px, 94vw);
   padding: 2rem;
-  opacity: 0; /* driven per-frame in main.js */
+  text-align: center;
+  pointer-events: none;
 }
-.join__heading {
-  font-weight: 300;
-  font-size: clamp(2.75rem, 7vw, 6rem);
-  line-height: 1.02;
+.dotgrid__heading {
+  margin: 0;
+  color: var(--fis-offwhite);
+  font-weight: 400;
+  font-size: clamp(5rem, 12vw, 11rem);
+  line-height: 0.92;
   letter-spacing: -0.02em;
-  margin: 0 0 1.25rem;
-}
-.join__body {
-  color: rgba(255, 255, 255, 0.8);
-  font-size: clamp(1rem, 1.4vw, 1.25rem);
-  line-height: 1.6;
-  margin: 0 auto;
-  max-width: 46ch;
 }

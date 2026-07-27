@@ -2,13 +2,19 @@ import Swiper from "swiper";
 import "swiper/css";
 import "./style.css";
 import "./hero.js";
+import "./hero-gradient.js";
 import "./cursor.js";
 import { initAnchoredCTA } from "./cta.js";
+
+// Always start at the top. Chrome's default scroll restoration ("auto")
+// otherwise restores the previous scroll after a refresh, landing the page
+// "a bit lower" than the start.
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
 /* =====================================================================
  * CONTENT
  * ===================================================================== */
-const SECTION_LABEL = "Our benefits";
+const SECTION_LABEL = "What you'll bring";
 
 // One entry per card. `media` is the left-hand visual (video or image);
 // `surface` is the card background.
@@ -80,8 +86,8 @@ const mount = document.getElementById("capabilities-mount");
 const section = document.createElement("section");
 section.className = "capabilities-section";
 section.id = "benefits";
-section.setAttribute("data-cta", "See all Benefits");
-section.setAttribute("data-cta-target", "benefits");
+section.setAttribute("data-cta", "Apply now");
+section.setAttribute("data-cta-target", "apply");
 section.style.setProperty("--count-slides", String(CARD_COUNT));
 section.style.setProperty("--scroll-per-slide", `${SCROLL_PER_SLIDE_VH}vh`);
 section.style.setProperty("--end-hold", `${END_HOLD_VH}vh`);
@@ -314,25 +320,6 @@ benefitsWrap.addEventListener(
   { passive: true }
 );
 
-// "Built by people" — hovering a circle leaves it in place and nudges the
-// others aside (those before shift left, those after shift right).
-const peopleRow = document.querySelector(".hero__people");
-if (peopleRow) {
-  const items = [...peopleRow.children];
-  const SHIFT = 10;
-  items.forEach((item, idx) => {
-    item.addEventListener("pointerenter", () => {
-      items.forEach((other, j) => {
-        other.style.transform =
-          j === idx ? "" : `translateX(${j < idx ? -SHIFT : SHIFT}px)`;
-      });
-    });
-  });
-  peopleRow.addEventListener("pointerleave", () => {
-    items.forEach((o) => (o.style.transform = ""));
-  });
-}
-
 // "The people in the team" — pop the edge circles in when the section
 // scrolls into view (staggered via CSS delays); toggle so it can replay.
 const teamSection = document.querySelector(".team-people");
@@ -346,63 +333,392 @@ if (teamSection && "IntersectionObserver" in window) {
   io.observe(teamSection);
 }
 
-// Application steps — top zone = previous card, bottom zone = next card.
-const appSteps = document.querySelector(".app-steps");
-if (appSteps) {
-  const cards = [...appSteps.querySelectorAll(".app-card")];
-  const dots = [...appSteps.querySelectorAll(".app-steps__dot")];
-  const prevZone = appSteps.querySelector(".app-steps__zone--prev");
-  const nextZone = appSteps.querySelector(".app-steps__zone--next");
-  let stepIdx = 0;
-  let exitTimer = null;
-  const updateChrome = () => {
-    dots.forEach((d, j) => d.classList.toggle("is-active", j === stepIdx));
-    const atStart = stepIdx === 0;
-    const atEnd = stepIdx === cards.length - 1;
-    prevZone.disabled = atStart;
-    nextZone.disabled = atEnd;
-    // No "Prev" cursor on the first step, no "Next" on the last.
-    if (atStart) prevZone.removeAttribute("data-cursor-label");
-    else prevZone.setAttribute("data-cursor-label", "Prev");
-    if (atEnd) nextZone.removeAttribute("data-cursor-label");
-    else nextZone.setAttribute("data-cursor-label", "Next");
-  };
-  const goStep = (i) => {
-    const target = Math.max(0, Math.min(cards.length - 1, i));
-    if (target === stepIdx) return;
-    const leaving = cards[stepIdx];
-    stepIdx = target;
-    cards.forEach((c) => c.classList.remove("is-exiting")); // clear any stale
-    leaving.classList.remove("is-active");
-    leaving.classList.add("is-exiting"); // rises up + shrinks out
-    cards[stepIdx].classList.add("is-active"); // rises up from below into place
-    if (exitTimer) clearTimeout(exitTimer);
-    exitTimer = setTimeout(() => {
-      cards.forEach((c) => {
-        if (!c.classList.contains("is-active")) c.classList.remove("is-exiting");
+// Job description copy + card — blur/fade up as they scroll into view, the
+// same load-in as the hero content (one-shot). A per-batch stagger delays
+// elements that enter together so they don't all land at once.
+const jobSection = document.querySelector(".job");
+if (jobSection && "IntersectionObserver" in window) {
+  const revealEls = [
+    ...jobSection.querySelectorAll(".job__body > *"),
+    ...jobSection.querySelectorAll(".job__carousel"),
+  ];
+  const io = new IntersectionObserver(
+    (entries) => {
+      let k = 0;
+      entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        e.target.style.transitionDelay = `${k++ * 80}ms`;
+        e.target.classList.add("is-in");
+        io.unobserve(e.target);
       });
-    }, 640);
-    updateChrome();
-  };
-  prevZone.addEventListener("click", () => goStep(stepIdx - 1));
-  nextZone.addEventListener("click", () => goStep(stepIdx + 1));
-  cards[0].classList.add("is-active");
-  updateChrome();
+    },
+    // Positive bottom margin + zero threshold → reveal well before elements
+    // enter, so the copy fades in directly under the hero (no white gap).
+    { threshold: 0, rootMargin: "0px 0px 28% 0px" }
+  );
+  revealEls.forEach((el) => io.observe(el));
+}
 
-  // Mobile: the stage becomes a native horizontal carousel — sync the dots
-  // to the scroll position (on desktop the cards are absolute, so step ~0).
-  const stage = appSteps.querySelector(".app-steps__stage");
-  stage.addEventListener(
-    "scroll",
-    () => {
-      const step =
-        cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : 0;
-      if (step <= 1) return;
-      const idx = clamp(Math.round(stage.scrollLeft / step), 0, cards.length - 1);
-      dots.forEach((d, j) => d.classList.toggle("is-active", j === idx));
+// Assigned by the setups below; called from renderCard when the relevant card
+// becomes active. No-ops until then.
+let playWaffle = () => {};
+let setTeamActive = () => {};
+
+// Job card carousel — auto-cycles while on screen: a bar under the cards fills
+// over CARD_MS and advances to the next card when full. Clicking the card
+// advances early; a pause control freezes the sweep. A numbered timeline (bar
+// after the active number) and the active card's title sit below the stack.
+const jobCarousel = document.querySelector(".job__carousel");
+if (jobCarousel) {
+  const cards = [...jobCarousel.querySelectorAll(".job__card")];
+  const statIndex = cards.findIndex((c) => c.classList.contains("job__card--stat"));
+  const teamIndex = cards.findIndex((c) => c.classList.contains("job__card--team"));
+  const zone = jobCarousel.querySelector(".job__zone");
+  const titleEl = jobCarousel.querySelector(".job__timeline-title");
+  const track = jobCarousel.querySelector(".job__timeline-track");
+  const CARD_MS = 10000; // time each card is shown / the bar takes to fill
+  let idx = 0;
+  let timer = null;
+
+  // Build the timeline: one number per card (even flex orders) plus a single
+  // filling bar whose order is set just after the active number each render.
+  const nums = cards.map((c, i) => {
+    const n = document.createElement("span");
+    n.className = "job__timeline-num";
+    n.textContent = i + 1;
+    n.style.order = i * 2;
+    track.appendChild(n);
+    return n;
+  });
+  const bar = document.createElement("span");
+  bar.className = "job__timeline-bar";
+  const fill = document.createElement("span");
+  fill.className = "job__timeline-fill";
+  bar.appendChild(fill);
+  track.appendChild(bar);
+
+  // Pause/resume control to the left of number 1 (filled icons, no stroke).
+  const PAUSE_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`;
+  const PLAY_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>`;
+  const pauseBtn = document.createElement("button");
+  pauseBtn.className = "job__timeline-pause";
+  pauseBtn.type = "button";
+  pauseBtn.style.order = "-1"; // sits before number 1 (order 0)
+  track.appendChild(pauseBtn);
+
+  const renderCard = () => {
+    cards.forEach((c, j) => {
+      // Steps behind the active card (0 = front) drives the stacked offset.
+      const stack = (j - idx + cards.length) % cards.length;
+      c.style.setProperty("--stack", stack);
+      c.classList.toggle("is-active", j === idx);
+      c.setAttribute("aria-hidden", j === idx ? "false" : "true");
+    });
+    nums.forEach((n, j) => n.classList.toggle("is-active", j === idx));
+    bar.style.order = idx * 2 + 1; // sit right after the active number
+    if (titleEl) titleEl.textContent = cards[idx].dataset.title || "";
+    if (idx === statIndex) playWaffle(); // replay the dot fill on appearance
+    setTeamActive(idx === teamIndex); // run the float physics only in focus
+  };
+
+  // --- Timing. The bar sweeps 0 → 100% over CARD_MS; freezing (off screen or
+  // via the pause control) holds it mid-sweep, and resume continues for the
+  // time that was left. Runs only while in view and not manually paused. ---
+  let remaining = CARD_MS; // ms left on the current card's sweep
+  let sweepStart = 0; // performance.now() when the current sweep began
+  let running = false;
+  let inView = false;
+  let manualPaused = false;
+
+  const armReset = () => {
+    clearTimeout(timer);
+    running = false;
+    remaining = CARD_MS;
+    fill.style.transition = "none";
+    fill.style.width = "0%";
+  };
+  const resume = () => {
+    if (running || remaining <= 0) return;
+    void fill.offsetWidth; // commit current width before transitioning
+    fill.style.transition = `width ${remaining}ms linear`;
+    fill.style.width = "100%";
+    sweepStart = performance.now();
+    clearTimeout(timer);
+    timer = setTimeout(advance, remaining);
+    running = true;
+  };
+  const freeze = () => {
+    if (!running) return;
+    clearTimeout(timer);
+    fill.style.width = getComputedStyle(fill).width; // hold at current px
+    fill.style.transition = "none";
+    remaining = Math.max(0, remaining - (performance.now() - sweepStart));
+    running = false;
+  };
+  function advance() {
+    idx = (idx + 1) % cards.length;
+    renderCard();
+    armReset();
+    if (inView && !manualPaused) resume();
+  }
+  const sync = () => (inView && !manualPaused ? resume() : freeze());
+  const updatePauseIcon = () => {
+    pauseBtn.innerHTML = manualPaused ? PLAY_ICON : PAUSE_ICON;
+    pauseBtn.setAttribute(
+      "aria-label",
+      manualPaused ? "Resume auto-cycle" : "Pause auto-cycle"
+    );
+  };
+
+  // Manually advancing the card pauses the auto-cycle.
+  zone.addEventListener("click", () => {
+    manualPaused = true;
+    updatePauseIcon();
+    advance(); // stays paused (advance won't resume while manualPaused)
+  });
+  pauseBtn.addEventListener("click", () => {
+    manualPaused = !manualPaused;
+    updatePauseIcon();
+    sync();
+  });
+
+  renderCard();
+  armReset();
+  updatePauseIcon();
+
+  // Auto-cycle only while the carousel is on screen.
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          inView = e.isIntersecting;
+          sync();
+        }),
+      { threshold: 0.25 }
+    );
+    io.observe(jobCarousel);
+  } else {
+    inView = true;
+    sync();
+  }
+}
+
+// Stats card waffle: a 10×10 dot grid; the bottom `data-filled` dots (of 100)
+// are the "filled" (dark) targets. Each carries a --order (bottom-up rank) so
+// they animate in one by one; playWaffle() replays that fill on appearance.
+const waffle = document.querySelector(".stat__waffle");
+if (waffle) {
+  const COLS = 10;
+  const TOTAL = 100;
+  const filled = Math.max(0, Math.min(TOTAL, parseInt(waffle.dataset.filled || "0", 10)));
+  const rows = TOTAL / COLS;
+  for (let i = 0; i < TOTAL; i++) {
+    const dot = document.createElement("span");
+    dot.className = "stat__dot";
+    const row = Math.floor(i / COLS); // 0 = top row
+    const col = i % COLS;
+    const rank = (rows - 1 - row) * COLS + col; // 0 = bottom-left, fills upward
+    if (rank < filled) {
+      dot.classList.add("is-target");
+      dot.style.setProperty("--order", rank); // fill sequence
+    }
+    waffle.appendChild(dot);
+  }
+  // Restart the staggered fill by re-triggering the animation.
+  playWaffle = () => {
+    waffle.classList.remove("is-filling");
+    void waffle.offsetWidth; // reflow so the animation replays from the start
+    waffle.classList.add("is-filling");
+  };
+}
+
+// Team card float: team photos drift inside the card, are pushed away from the
+// cursor, and bounce off each other and the card edges. Runs only while the
+// Team card is in focus (setTeamActive, called from renderCard).
+const teamFloat = document.querySelector(".team-float");
+if (teamFloat) {
+  const SRC = [
+    "/media/person-1.png", "/media/person-2.png", "/media/person-3.png",
+    "/media/person-4.png", "/media/person-5.png", "/media/person-6.png",
+  ];
+  const R = 48; // circle radius (96px diameter)
+  const MINV = 0.15, MAXV = 1.6; // gentle floating speed bounds
+  const REP = 140; // cursor repulsion radius (px)
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Each item carries its own half-width/height (hw/hh, for placement + walls)
+  // and a collision radius (cr). Photos are circles (hw = hh = cr = R).
+  const items = SRC.map((src, i) => {
+    const el = document.createElement("span");
+    el.className = "team-float__item";
+    const img = document.createElement("img");
+    img.src = src;
+    img.alt = "";
+    img.style.transitionDelay = `${i * 55}ms`; // stagger the propagate-in
+    el.appendChild(img);
+    teamFloat.appendChild(el);
+    return { el, x: 0, y: 0, vx: 0, vy: 0, hw: R, hh: R, cr: R };
+  });
+
+  // A white "Team" pill (rounded rectangle) that bounces around too.
+  const pillEl = document.createElement("span");
+  pillEl.className = "team-float__item";
+  const pillInner = document.createElement("span");
+  pillInner.className = "team-float__pill";
+  pillInner.textContent = "Team";
+  pillInner.style.transitionDelay = `${SRC.length * 55}ms`;
+  pillEl.appendChild(pillInner);
+  teamFloat.appendChild(pillEl);
+  items.push({ el: pillEl, x: 0, y: 0, vx: 0, vy: 0, hw: 62, hh: 28, cr: 44 });
+
+  let W = 0, H = 0;
+  const measure = () => {
+    const r = teamFloat.getBoundingClientRect();
+    W = r.width;
+    H = r.height;
+  };
+
+  // Cursor tracked in window space (the click-zone sits above the cards, so we
+  // can't rely on events reaching the float element itself).
+  let mx = -999, my = -999, hasCursor = false;
+  window.addEventListener(
+    "pointermove",
+    (e) => {
+      const r = teamFloat.getBoundingClientRect();
+      mx = e.clientX - r.left;
+      my = e.clientY - r.top;
+      hasCursor = mx >= 0 && my >= 0 && mx <= r.width && my <= r.height;
     },
     { passive: true }
   );
+
+  const place = (p) => (p.el.style.transform = `translate(${(p.x - p.hw).toFixed(1)}px, ${(p.y - p.hh).toFixed(1)}px)`);
+
+  const spread = () => {
+    measure();
+    items.forEach((p) => {
+      p.x = p.hw + Math.random() * Math.max(1, W - 2 * p.hw);
+      p.y = p.hh + Math.random() * Math.max(1, H - 2 * p.hh);
+      const a = Math.random() * Math.PI * 2;
+      const s = 0.3 + Math.random() * 0.3;
+      p.vx = Math.cos(a) * s;
+      p.vy = Math.sin(a) * s;
+      place(p);
+    });
+  };
+
+  let raf = null;
+  const step = () => {
+    for (const p of items) {
+      // Cursor repulsion.
+      if (hasCursor) {
+        const dx = p.x - mx, dy = p.y - my;
+        const d = Math.hypot(dx, dy) || 0.001;
+        if (d < REP) {
+          const f = (1 - d / REP) * 0.7;
+          p.vx += (dx / d) * f;
+          p.vy += (dy / d) * f;
+        }
+      }
+      // Gentle jitter keeps them subtly floating.
+      p.vx += (Math.random() - 0.5) * 0.03;
+      p.vy += (Math.random() - 0.5) * 0.03;
+    }
+    // Circle–circle collisions (separate + exchange velocity along the normal).
+    for (let i = 0; i < items.length; i++) {
+      for (let j = i + 1; j < items.length; j++) {
+        const a = items[i], b = items[j];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const d = Math.hypot(dx, dy) || 0.001;
+        const min = a.cr + b.cr;
+        if (d < min) {
+          const nx = dx / d, ny = dy / d;
+          const overlap = (min - d) / 2;
+          a.x -= nx * overlap; a.y -= ny * overlap;
+          b.x += nx * overlap; b.y += ny * overlap;
+          const diff = (b.vx * nx + b.vy * ny) - (a.vx * nx + a.vy * ny);
+          a.vx += nx * diff; a.vy += ny * diff;
+          b.vx -= nx * diff; b.vy -= ny * diff;
+        }
+      }
+    }
+    // Integrate, clamp speed, bounce off the card edges.
+    for (const p of items) {
+      let sp = Math.hypot(p.vx, p.vy);
+      if (sp > MAXV) { p.vx = (p.vx / sp) * MAXV; p.vy = (p.vy / sp) * MAXV; }
+      else if (sp < MINV) {
+        const a = sp > 0 ? Math.atan2(p.vy, p.vx) : Math.random() * Math.PI * 2;
+        p.vx = Math.cos(a) * MINV; p.vy = Math.sin(a) * MINV;
+      }
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < p.hw) { p.x = p.hw; p.vx = Math.abs(p.vx); }
+      else if (p.x > W - p.hw) { p.x = W - p.hw; p.vx = -Math.abs(p.vx); }
+      if (p.y < p.hh) { p.y = p.hh; p.vy = Math.abs(p.vy); }
+      else if (p.y > H - p.hh) { p.y = H - p.hh; p.vy = -Math.abs(p.vy); }
+      place(p);
+    }
+    raf = requestAnimationFrame(step);
+  };
+
+  setTeamActive = (active) => {
+    if (active) {
+      if (raf) return; // already running
+      spread();
+      teamFloat.classList.add("is-live");
+      if (!reduce) raf = requestAnimationFrame(step);
+    } else {
+      if (raf) { cancelAnimationFrame(raf); raf = null; }
+      teamFloat.classList.remove("is-live");
+    }
+  };
+  window.addEventListener("resize", () => { if (raf) measure(); });
+}
+
+// Application steps — pinned scrollytelling: scroll progress through the tall
+// section selects the active step; the left list highlights it and the right
+// panel swaps to its content.
+const appSteps = document.querySelector(".app-steps");
+if (appSteps) {
+  const items = [...appSteps.querySelectorAll(".steps-list__item")];
+  const panels = [...appSteps.querySelectorAll(".step-panel")];
+  const counter = appSteps.querySelector(".app-steps__count .current");
+  const N = Math.min(items.length, panels.length);
+  let cur = -1;
+  const setActive = (i) => {
+    if (i === cur) return;
+    cur = i;
+    items.forEach((it, j) => it.classList.toggle("is-active", j === i));
+    panels.forEach((p, j) => p.classList.toggle("is-active", j === i));
+    if (counter) counter.textContent = String(i + 1).padStart(2, "0");
+  };
+  let pending = false;
+  const onScroll = () => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      const range = appSteps.offsetHeight - window.innerHeight;
+      const top = appSteps.getBoundingClientRect().top;
+      const p = range > 0 ? Math.max(0, Math.min(0.999, -top / range)) : 0;
+      setActive(Math.min(N - 1, Math.floor(p * N)));
+    });
+  };
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll);
+  onScroll();
+
+  // Click the card → smooth-scroll to the next step (wraps) so the active step
+  // and cursor "Next" advance.
+  const panel = appSteps.querySelector(".app-steps__panel");
+  if (panel && window.matchMedia("(hover: hover)").matches) {
+    panel.addEventListener("click", () => {
+      const range = appSteps.offsetHeight - window.innerHeight;
+      if (range <= 0) return;
+      const k = (cur + 1) % N;
+      const absTop = window.scrollY + appSteps.getBoundingClientRect().top;
+      window.scrollTo({ top: absTop + ((k + 0.5) / N) * range, behavior: "smooth" });
+    });
+  }
 }
 
 // Application form — show the chosen CV filename; no backend, so don't submit.
@@ -416,44 +732,145 @@ if (applyForm) {
       : "No file selected";
   });
   applyForm.addEventListener("submit", (e) => e.preventDefault());
+
+  // Cursor-tracked green tint on the submit button (matches the anchored CTA):
+  // ease --mx/--my toward the pointer so the gradient's brightest point follows.
+  const submit = applyForm.querySelector(".apply-form__submit");
+  if (submit) {
+    let gx = 50, gy = 100, tgx = 50, tgy = 100, raf = null;
+    const tick = () => {
+      gx += (tgx - gx) * 0.18;
+      gy += (tgy - gy) * 0.18;
+      submit.style.setProperty("--mx", `${gx.toFixed(1)}%`);
+      submit.style.setProperty("--my", `${gy.toFixed(1)}%`);
+      raf = Math.abs(tgx - gx) > 0.1 || Math.abs(tgy - gy) > 0.1
+        ? requestAnimationFrame(tick)
+        : null;
+    };
+    submit.addEventListener("pointermove", (e) => {
+      const r = submit.getBoundingClientRect();
+      tgx = ((e.clientX - r.left) / r.width) * 100;
+      tgy = ((e.clientY - r.top) / r.height) * 100;
+      if (!raf) raf = requestAnimationFrame(tick);
+    });
+  }
 }
 
 // Join CTA — scroll-driven: the media rises from the bottom, grows to
 // full-screen (rounded → sharp), then a dark overlay + text fade in.
-const join = document.querySelector(".join");
-if (join) {
-  const reveal = join.querySelector(".join__reveal");
-  const darken = join.querySelector(".join__darken");
-  const content = join.querySelector(".join__content");
-  let joinPending = false;
-  const joinRender = () => {
-    const vh = window.innerHeight;
-    const vw = window.innerWidth;
-    const range = join.offsetHeight - vh;
-    const p = clamp(range > 0 ? -join.getBoundingClientRect().top / range : 0, 0, 1);
-    // Circle sits centred at rest, then grows from the centre to fill.
-    const restR = Math.min(vw, vh) * 0.22; // centred circular video at rest
-    const coverR = Math.sqrt((vw / 2) ** 2 + (vh / 2) ** 2) * 1.06;
-    const vp = clamp(p / 0.7, 0, 1);
-    const R = restR + (coverR - restR) * vp;
-    reveal.style.clipPath = `circle(${R.toFixed(1)}px at 50% 50%)`;
-    // Video plays full colour; 50% black overlay + message fade in once filled.
-    const tp = clamp((p - 0.68) / 0.3, 0, 1);
-    darken.style.opacity = (tp * 0.5).toFixed(3);
-    content.style.opacity = tp.toFixed(3);
-    content.style.transform = `translateY(${((1 - tp) * 20).toFixed(1)}px)`;
+// Apply overlay — slide-up modal opened by the "Apply now" CTA (which fires an
+// "open-apply" event); closed via the close button, scrim, or Escape.
+const applyOverlay = document.getElementById("apply");
+if (applyOverlay && applyOverlay.classList.contains("apply-overlay")) {
+  const openApply = () => {
+    applyOverlay.classList.add("is-open");
+    applyOverlay.setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden"; // lock background scroll
   };
-  const joinOnScroll = () => {
-    if (joinPending) return;
-    joinPending = true;
-    requestAnimationFrame(() => {
-      joinRender();
-      joinPending = false;
+  const closeApply = () => {
+    applyOverlay.classList.remove("is-open");
+    applyOverlay.setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "";
+  };
+  applyOverlay
+    .querySelectorAll("[data-apply-close]")
+    .forEach((el) => el.addEventListener("click", closeApply));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && applyOverlay.classList.contains("is-open")) closeApply();
+  });
+  document.addEventListener("open-apply", openApply);
+}
+
+// Culture dot grid — dots grow near the cursor and, via the SVG goo filter,
+// merge into blobs. Grid is (re)built to fill the section; each dot's scale is
+// driven per-frame from its distance to the pointer.
+const dotSection = document.querySelector(".dotgrid");
+const dotField = dotSection && dotSection.querySelector(".dotgrid__field");
+const dotGroup = dotField && dotField.querySelector("#dotmask-dots");
+if (dotGroup) {
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const GAP = 70; // px between dot centres (fewer, sparser dots)
+  const BASE_R = 10; // resting radius (20px dot)
+  const FILL_R = 80; // radius at which the circles fully cover the screen
+  const HOVER_ADD = 48; // extra radius near the cursor (hover blob)
+  const RADIUS = 240; // cursor influence radius
+  let dots = [];
+
+  const build = () => {
+    const r = dotField.getBoundingClientRect();
+    const cols = Math.ceil(r.width / GAP) + 1;
+    const rows = Math.ceil(r.height / GAP) + 1;
+    dotGroup.innerHTML = "";
+    dots = [];
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const cx = x * GAP + GAP / 2;
+        const cy = y * GAP + GAP / 2;
+        const c = document.createElementNS(SVGNS, "circle");
+        c.setAttribute("cx", cx);
+        c.setAttribute("cy", cy);
+        c.setAttribute("r", BASE_R);
+        c.setAttribute("fill", "#fff"); // white = visible through the mask
+        dotGroup.appendChild(c);
+        dots.push({ el: c, x: cx, y: cy });
+      }
+    }
+  };
+  build();
+
+  // fillP (scroll through the pinned section) grows every circle uniformly;
+  // hover adds extra radius near the cursor on top.
+  let fillP = 0, mx = -9999, my = -9999, raf = null;
+  const render = () => {
+    raf = null;
+    const scrollR = BASE_R + (FILL_R - BASE_R) * fillP;
+    const hovering = mx > -9998;
+    for (const d of dots) {
+      let f = 0;
+      if (hovering) {
+        const dist = Math.hypot(d.x - mx, d.y - my);
+        if (dist < RADIUS) f = 1 - dist / RADIUS;
+      }
+      const rad = scrollR + HOVER_ADD * f;
+      d.el.setAttribute("r", rad.toFixed(2));
+    }
+  };
+  const schedule = () => {
+    if (!raf) raf = requestAnimationFrame(render);
+  };
+
+  const onScroll = () => {
+    const range = dotSection.offsetHeight - window.innerHeight;
+    const top = dotSection.getBoundingClientRect().top;
+    const p = range > 0 ? Math.max(0, Math.min(1, -top / range)) : 0;
+    fillP = Math.min(1, p / 0.85); // fully filled just before scroll releases
+    schedule();
+  };
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", () => {
+    build();
+    onScroll();
+  });
+  onScroll();
+
+  // Cursor interaction only on hover-capable (desktop) devices.
+  if (window.matchMedia("(hover: hover)").matches) {
+    dotSection.addEventListener(
+      "pointermove",
+      (e) => {
+        const r = dotField.getBoundingClientRect();
+        mx = e.clientX - r.left;
+        my = e.clientY - r.top;
+        schedule();
+      },
+      { passive: true }
+    );
+    dotSection.addEventListener("pointerleave", () => {
+      mx = -9999;
+      my = -9999;
+      schedule();
     });
-  };
-  window.addEventListener("scroll", joinOnScroll, { passive: true });
-  window.addEventListener("resize", joinOnScroll);
-  joinRender();
+  }
 }
 
 // All sections now exist in the DOM — start the anchored contextual CTA.

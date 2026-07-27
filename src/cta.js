@@ -12,15 +12,6 @@ export function initAnchoredCTA() {
   // Where the device conceptually "reads" the page (near the bottom).
   const readingLine = () => window.innerHeight * 0.78;
 
-  // In the application area the CTA shrinks to a tiny dot (you're already there).
-  const applyEl = document.getElementById("apply");
-  const inApply = () => {
-    if (!applyEl) return false;
-    const r = applyEl.getBoundingClientRect();
-    const line = readingLine();
-    return r.top <= line && r.bottom >= line;
-  };
-
   let current = null;
   let currentLabel = null;
   let rollTimer = null;
@@ -56,15 +47,6 @@ export function initAnchoredCTA() {
   }
 
   function update() {
-    // Inside the application form: shrink to a tiny dot, no label.
-    if (inApply()) {
-      cta.classList.add("mini");
-      cta.classList.remove("expanded");
-      current = applyEl;
-      currentLabel = null;
-      return;
-    }
-    cta.classList.remove("mini");
     const s = pickSection();
     if (s === current) return;
     current = s;
@@ -100,12 +82,41 @@ export function initAnchoredCTA() {
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", onScroll);
 
-  // Scroll to the section the current label refers to (data-cta-target).
+  // Apply → open the slide-up overlay; other targets → smooth-scroll.
   cta.addEventListener("click", () => {
     const id = (current && current.getAttribute("data-cta-target")) || "job";
+    if (id === "apply") {
+      document.dispatchEvent(new CustomEvent("open-apply"));
+      return;
+    }
     const target = document.getElementById(id);
     if (target) target.scrollIntoView({ behavior: "smooth" });
   });
+
+  // Pointer-tracking green glow: ease --mx/--my toward the cursor so the
+  // radial gradient's brightest point follows the pointer across the pill.
+  let gx = 50, gy = 100, tgx = 50, tgy = 100, glowRAF = null;
+  const glowTick = () => {
+    gx += (tgx - gx) * 0.18;
+    gy += (tgy - gy) * 0.18;
+    cta.style.setProperty("--mx", `${gx.toFixed(1)}%`);
+    cta.style.setProperty("--my", `${gy.toFixed(1)}%`);
+    if (Math.abs(tgx - gx) > 0.1 || Math.abs(tgy - gy) > 0.1) {
+      glowRAF = requestAnimationFrame(glowTick);
+    } else {
+      glowRAF = null;
+    }
+  };
+  cta.addEventListener(
+    "pointermove",
+    (e) => {
+      const r = cta.getBoundingClientRect();
+      tgx = ((e.clientX - r.left) / r.width) * 100;
+      tgy = ((e.clientY - r.top) / r.height) * 100;
+      if (!glowRAF) glowRAF = requestAnimationFrame(glowTick);
+    },
+    { passive: true }
+  );
 
   update();
 }

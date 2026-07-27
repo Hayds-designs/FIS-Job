@@ -1,5 +1,5 @@
-/* Custom cursor (ported from the FIS Testimonial project): a green dot that
- * trails the native pointer and expands into a labelled pill over anything
+/* Custom cursor (ported from the FIS Testimonial project): a frosted-green dot
+ * that trails the native pointer and expands into a labelled pill over anything
  * marked with [data-cursor-label]. It does not replace the native cursor. */
 const cursor = document.createElement("div");
 cursor.className = "fis-cursor";
@@ -25,8 +25,6 @@ window.addEventListener(
       visible = true;
       cursor.classList.add("is-visible");
     }
-    // Expand leftward near the right edge so the label stays on-screen.
-    cursor.classList.toggle("flip", curX > window.innerWidth - 260);
   },
   { passive: true }
 );
@@ -45,10 +43,13 @@ document.addEventListener("mouseleave", () => {
 })();
 
 // Hover-expand via delegation so it also covers dynamically-added elements.
+// The arrow points right by default (next); "prev"/"back" labels flip it left.
 document.addEventListener("pointerover", (e) => {
   const t = e.target.closest && e.target.closest("[data-cursor-label]");
   if (t) {
     labelEl.textContent = t.getAttribute("data-cursor-label");
+    // White label over the dark hero; navy elsewhere (light sections).
+    cursor.classList.toggle("on-dark", !!t.closest(".hero"));
     cursor.classList.add("is-hover");
   }
 });

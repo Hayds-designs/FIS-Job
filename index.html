@@ -6,30 +6,20 @@
     <title>Agile Product Owner Senior Lead — FIS</title>
   </head>
   <body>
-    <!-- Hero: cursor-reactive navy/green gradient; title fades in as it darkens -->
+    <!-- Hero: cursor-reactive gradient aurora. Pinned — on scroll, growing
+         white dots (goo-merged) fill the screen white, then release to normal
+         scroll into the job description. -->
     <section class="hero" id="hero" data-cta="Apply now" data-cta-target="apply">
-      <div class="hero__bg" id="hero-bg">
-        <span class="blob blob--a"></span>
-        <span class="blob blob--b"></span>
-        <span class="blob blob--c"></span>
-      </div>
-      <div class="hero__darken"></div>
-      <div class="hero__content">
-        <p class="hero__eyebrow">Careers at FIS</p>
-        <h1 class="hero__title">Agile Product Owner Senior Lead</h1>
-        <p class="hero__location" data-cursor-label="View Location">
-          The Walbrook Building, London, United Kingdom
-        </p>
-        <ul class="hero__meta">
-          <li data-cursor-label="Meet this Team">Product Development Team</li>
-        </ul>
-        <div class="hero__people" aria-label="Built by people" data-cursor-label="Meet this Team">
-          <span class="hero__people-dot hero__people-dot--grey"></span>
-          <span class="hero__people-dot hero__people-dot--navy"></span>
-          <span class="hero__people-dot hero__people-dot--green"></span>
-          <img class="hero__people-face" src="/media/person-1.png" alt="" />
-          <img class="hero__people-face" src="/media/person-2.png" alt="" />
-          <img class="hero__people-face" src="/media/person-3.png" alt="" />
+      <div class="hero__pin">
+        <div class="hero__gradient" id="hero-gradient" aria-hidden="true"></div>
+        <div class="hero__content">
+          <h1 class="hero__title">Agile Product Owner Senior Lead</h1>
+          <p class="hero__location" data-cursor-label="View Location">
+            The Walbrook Building, London, United Kingdom
+          </p>
+          <ul class="hero__meta">
+            <li data-cursor-label="Meet this Team">Product Development Team</li>
+          </ul>
         </div>
       </div>
     </section>
@@ -38,14 +28,6 @@
     <section class="job" id="job" data-cta="Apply now" data-cta-target="apply">
       <div class="job__grid">
         <div class="job__body">
-          <dl class="job__facts">
-            <div><dt>Position Type</dt><dd>Part time</dd></div>
-            <div>
-              <dt>Type of Hire</dt>
-              <dd>Experienced (relevant combo of work and education)</dd>
-            </div>
-          </dl>
-
           <h2>The role, at a glance</h2>
           <p>
             Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do
@@ -85,20 +67,45 @@
         </div>
 
         <aside class="job__aside">
-          <div class="job__card">
-            <img class="job__card-image" src="/media/job-card.jpg" alt="" />
-            <p class="job__card-eyebrow">Careers at FIS</p>
-            <h2 class="job__card-title">Agile Product Owner Senior Lead</h2>
-            <p class="job__card-location" data-cursor-label="View Location">
-              The Walbrook Building, London, United Kingdom
-            </p>
-            <p class="job__card-team" data-cursor-label="Meet this Team">
-              Product Development Team
-            </p>
-            <div class="job__card-faces" data-cursor-label="Meet this Team">
-              <img src="/media/person-1.png" alt="" />
-              <img src="/media/person-2.png" alt="" />
-              <img src="/media/person-3.png" alt="" />
+          <div class="job__carousel">
+            <div class="job__cards">
+              <article class="job__card is-active" data-title="Overview">
+                <img class="job__card-image" src="/media/job-card.jpg" alt="" />
+                <h2 class="job__card-title">Agile Product Owner Senior Lead</h2>
+                <dl class="job__facts">
+                  <div>
+                    <dt>Location</dt>
+                    <dd>The Walbrook Building, London, United Kingdom</dd>
+                  </div>
+                  <div><dt>Position Type</dt><dd>Part time</dd></div>
+                  <div>
+                    <dt>Type of Hire</dt>
+                    <dd>Experienced (relevant combo of work and education)</dd>
+                  </div>
+                  <div><dt>Team</dt><dd>Product Development Team</dd></div>
+                  <div><dt>Job Number</dt><dd>JR0306933</dd></div>
+                </dl>
+              </article>
+              <article class="job__card job__card--stat" data-title="Stats">
+                <p class="stat__figure">74%</p>
+                <p class="stat__desc">
+                  of our team have called FIS home for more than three years.
+                </p>
+                <div class="stat__waffle" data-filled="74" aria-hidden="true"></div>
+              </article>
+              <article class="job__card job__card--team" data-title="Team">
+                <div class="team-float" aria-hidden="true"></div>
+              </article>
+
+              <!-- Whole card advances to the next card (one-way cycle). -->
+              <button class="job__zone" data-cursor-label="Next" aria-label="Next card"></button>
+            </div>
+
+            <!-- Auto-cycle timeline: active title, numbers, and a filling bar
+                 that advances the cards as it completes. -->
+            <div class="job__timeline">
+              <p class="job__timeline-title"></p>
+              <div class="job__timeline-track"></div>
             </div>
           </div>
         </aside>
@@ -129,101 +136,108 @@
       </div>
     </section>
 
-    <!-- Application steps: white left (intro), navy right (grey step cards) -->
-    <section class="app-steps" id="steps" data-cta="Apply now" data-cta-target="apply">
-      <div class="app-steps__left">
-        <p class="app-steps__eyebrow">How it works</p>
-        <h2 class="app-steps__heading">The application steps</h2>
-        <p class="app-steps__body">
-          Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do
-          eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad
-          minim veniam, quis nostrud exercitation.
-        </p>
+    <!-- Culture: gooey dot grid — the dots are windows onto the video; they
+         grow and merge into a big video blob near the cursor. The dots form an
+         SVG mask (goo-filtered) over the video. -->
+    <section class="dotgrid" id="culture" data-cta="Apply now" data-cta-target="apply">
+      <div class="dotgrid__pin">
+      <div class="dotgrid__field" aria-hidden="true">
+        <svg class="dotgrid__svg">
+          <defs>
+            <filter id="goo">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur" />
+              <feColorMatrix
+                in="blur"
+                mode="matrix"
+                values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -10"
+              />
+            </filter>
+            <mask id="dotmask">
+              <g id="dotmask-dots" filter="url(#goo)"></g>
+            </mask>
+          </defs>
+          <foreignObject x="0" y="0" width="100%" height="100%" mask="url(#dotmask)">
+            <div xmlns="http://www.w3.org/1999/xhtml" class="dotgrid__media">
+              <video
+                class="dotgrid__video"
+                src="/media/join.mp4"
+                autoplay
+                muted
+                loop
+                playsinline
+                preload="auto"
+              ></video>
+            </div>
+          </foreignObject>
+        </svg>
       </div>
+      <div class="dotgrid__content">
+        <h2 class="dotgrid__heading">Help us move the world's money</h2>
+      </div>
+      </div>
+    </section>
 
-      <div class="app-steps__right">
-        <div class="app-steps__stage">
-          <article class="app-card is-active">
-            <span class="app-card__tag">Step 01</span>
-            <h3 class="app-card__heading">Submit your application</h3>
-            <p class="app-card__body">
+    <!-- Application steps: pinned scrollytelling. Left = Step 1–6 list (active
+         filled, others 50%); right = content that swaps to the active step. -->
+    <section class="app-steps" id="steps" data-cta="Apply now" data-cta-target="apply">
+      <div class="app-steps__pin">
+        <div class="app-steps__nav">
+          <p class="app-steps__label card__label"><span class="dot"></span>Application steps</p>
+          <ol class="steps-list">
+            <li class="steps-list__item is-active">Apply</li>
+            <li class="steps-list__item">Screen</li>
+            <li class="steps-list__item">Interviews</li>
+            <li class="steps-list__item">Offer</li>
+          </ol>
+        </div>
+
+        <div class="app-steps__panel" data-cursor-label="Next">
+          <span class="app-steps__count card__counter">
+            <span class="current">01</span>
+            <span class="sep">/ 04</span>
+          </span>
+          <div class="app-steps__panel-inner">
+            <article class="step-panel is-active">
+              <h3 class="step-panel__heading">Send us your application and CV to get started</h3>
+            </article>
+            <article class="step-panel">
+              <h3 class="step-panel__heading">We review your experience and reach out to you</h3>
+            </article>
+            <article class="step-panel">
+              <h3 class="step-panel__heading">Meet the team through a few interview conversations</h3>
+            </article>
+            <article class="step-panel">
+              <h3 class="step-panel__heading">Receive your offer and start your onboarding</h3>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Application form: slide-up overlay opened by the "Apply now" CTA. -->
+    <div class="apply-overlay" id="apply" aria-hidden="true">
+      <div class="apply-overlay__scrim" data-apply-close></div>
+      <div
+        class="apply-overlay__panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Apply for this role"
+      >
+        <button class="apply-overlay__close" data-apply-close aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+        <div class="apply-overlay__grid">
+          <div class="apply-overlay__left">
+            <h2 class="apply-overlay__heading">Apply for this role</h2>
+            <p class="apply-overlay__body">
               Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do
               eiusmod tempor incididunt ut labore et dolore magna aliqua.
             </p>
-          </article>
-          <article class="app-card">
-            <span class="app-card__tag">Step 02</span>
-            <h3 class="app-card__heading">Initial conversation</h3>
-            <p class="app-card__body">
-              Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris
-              nisi ut aliquip ex ea commodo consequat.
-            </p>
-          </article>
-          <article class="app-card">
-            <span class="app-card__tag">Step 03</span>
-            <h3 class="app-card__heading">Meet the team</h3>
-            <p class="app-card__body">
-              Duis aute irure dolor in reprehenderit in voluptate velit esse
-              cillum dolore eu fugiat nulla pariatur.
-            </p>
-          </article>
-          <article class="app-card">
-            <span class="app-card__tag">Step 04</span>
-            <h3 class="app-card__heading">Offer &amp; onboarding</h3>
-            <p class="app-card__body">
-              Excepteur sint occaecat cupidatat non proident, sunt in culpa qui
-              officia deserunt mollit anim id est laborum.
-            </p>
-          </article>
-
-        </div>
-
-        <div class="app-steps__dots" aria-hidden="true">
-          <span class="app-steps__dot is-active"></span>
-          <span class="app-steps__dot"></span>
-          <span class="app-steps__dot"></span>
-          <span class="app-steps__dot"></span>
-        </div>
-      </div>
-
-      <!-- Hover zones span the whole module: top half = Prev, bottom half = Next -->
-      <button class="app-steps__zone app-steps__zone--prev" data-cursor-label="Prev" aria-label="Previous step"></button>
-      <button class="app-steps__zone app-steps__zone--next" data-cursor-label="Next" aria-label="Next step"></button>
-    </section>
-
-    <!-- Join CTA: video rises from the bottom, grows full-screen, darkens,
-         then reveals the text (scroll-driven, like the hero). -->
-    <section class="join" id="join" data-cta="Apply now" data-cta-target="apply">
-      <div class="join__pin">
-        <!-- Full-bleed media revealed through a growing circle (clip-path). -->
-        <div class="join__reveal">
-          <div class="join__media">
-            <video src="/media/join.mp4" autoplay muted loop playsinline preload="auto"></video>
+            <img class="apply-overlay__image" src="/media/job-card.jpg" alt="" />
           </div>
-          <div class="join__darken"></div>
-        </div>
-        <div class="join__content">
-          <h2 class="join__heading">Join our team</h2>
-          <p class="join__body">
-            Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do
-            eiusmod tempor incididunt ut labore et dolore magna aliqua.
-          </p>
-        </div>
-      </div>
-    </section>
 
-    <!-- Application form -->
-    <section class="apply-form" id="apply" data-cta="Apply now" data-cta-target="apply">
-      <div class="apply-form__inner">
-        <div class="apply-form__intro">
-          <h2 class="app-steps__heading">Apply for this role</h2>
-          <p class="app-steps__body">
-            Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do
-            eiusmod tempor incididunt ut labore et dolore magna aliqua.
-          </p>
-        </div>
-
-        <form class="apply-form__form" novalidate>
+          <div class="apply-overlay__right">
+            <form class="apply-form__form" novalidate>
           <div class="field">
             <label for="af-first">First name(s)</label>
             <input id="af-first" type="text" placeholder="Enter your first name(s)" />
@@ -259,10 +273,14 @@
             <a href="#">Terms &amp; Conditions</a> and <a href="#">Privacy Policy</a>.
           </p>
 
-          <button type="submit" class="apply-form__submit">Submit application</button>
-        </form>
+            <button type="submit" class="apply-form__submit">
+              <span class="apply-form__submit-label">Send application</span>
+            </button>
+          </form>
+          </div>
+        </div>
       </div>
-    </section>
+    </div>
 
     <!-- Anchored contextual CTA: sits at the bottom, label changes per section -->
     <button id="anchor-cta" aria-label="Apply">
