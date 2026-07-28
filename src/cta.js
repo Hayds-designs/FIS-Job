@@ -31,6 +31,57 @@ export function initAnchoredCTA() {
     }, 260);
   }
 
+  /* Attract sweep: the hover glow, run across the pill under its own steam so
+   * the pill announces itself as it appears. The class comes off at
+   * animationend (pseudo-element animations report on the originating element)
+   * so it can be re-armed the next time the pill grows in. */
+  let attractEnd = null;
+  function attract() {
+    // Re-arm cleanly if a previous sweep is still running: drop the class,
+    // force a reflow, put it back, or the animation would not restart.
+    if (attractEnd) cta.removeEventListener("animationend", attractEnd);
+    cta.classList.remove("is-attract");
+    void cta.offsetWidth;
+    cta.classList.add("is-attract");
+    attractEnd = () => {
+      cta.classList.remove("is-attract");
+      attractEnd = null;
+    };
+    cta.addEventListener("animationend", attractEnd, { once: true });
+  }
+
+  /* Shimmer once the pill has actually landed, not while it is still growing.
+   * Filtering on propertyName rather than using {once:true} — the expand
+   * transitions several properties, and the others would consume the listener
+   * before the pill had finished arriving. min-width is the one that always
+   * animates (28px → 200px); width goes to `auto`, which not every engine
+   * interpolates. The timeout is a backstop for when the transition is
+   * cancelled mid-flight (fast scroll back into a gap and out again) and
+   * transitionend never fires. */
+  let arriveTimer = null;
+  let onArrived = null; // the currently attached listener, so it can be detached
+
+  function cancelArrival() {
+    if (onArrived) cta.removeEventListener("transitionend", onArrived);
+    onArrived = null;
+    clearTimeout(arriveTimer);
+    arriveTimer = null;
+  }
+
+  function attractOnArrival() {
+    cancelArrival(); // never leave an earlier pending sweep armed
+    onArrived = (e) => {
+      if (e.propertyName !== "min-width" || e.target !== cta) return;
+      cancelArrival();
+      attract();
+    };
+    cta.addEventListener("transitionend", onArrived);
+    arriveTimer = setTimeout(() => {
+      cancelArrival();
+      if (cta.classList.contains("expanded")) attract();
+    }, 700);
+  }
+
   function pickSection() {
     const line = readingLine();
     // Reverse order so the topmost / most-recent section on the line wins
@@ -52,6 +103,10 @@ export function initAnchoredCTA() {
     current = s;
     if (!s) {
       cta.classList.remove("expanded"); // section → gap: shrink to a dot
+      // Nothing to advertise once it's a dot again — drop any sweep, pending
+      // or running, so the bare dot never shimmers on its own.
+      cancelArrival();
+      cta.classList.remove("is-attract");
       currentLabel = null;
       return;
     }
@@ -65,6 +120,7 @@ export function initAnchoredCTA() {
     } else {
       textEl.textContent = label; // dot → section: grow into the pill
       cta.classList.add("expanded");
+      attractOnArrival();
     }
     cta.classList.add("pulse");
     setTimeout(() => cta.classList.remove("pulse"), 450);

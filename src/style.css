@@ -541,6 +541,20 @@ body {
     border-radius 0.55s cubic-bezier(0.19, 1, 0.22, 1),
     background 0.3s ease, color 0.3s ease;
 }
+/* --mx/--my are REGISTERED so they can be animated. An unregistered custom
+   property is just a token to the animation engine — it would jump between
+   keyframe values instead of interpolating, and the attract sweep below is
+   nothing but a smooth --mx interpolation. */
+@property --mx {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+@property --my {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 100%;
+}
 /* Bottom layer: a soft green gradient that washes up from the bottom on
    hover. It sits BEHIND the glass (::after) so the backdrop blur diffuses it
    into a soft tint rather than a hard gradient. */
@@ -563,6 +577,73 @@ body {
 }
 #anchor-cta:hover::before {
   opacity: 1;
+}
+/* Attract sweep — the hover glow, faked. Rather than a separate shimmer layer,
+   this drives the SAME gradient across the pill by animating the pointer
+   position it's centred on, so what you see is exactly a hover travelling left
+   to right. Matches the hero search bar in the Home project. Added by cta.js
+   when the pill expands into view, removed at animationend so it re-arms.
+
+   Two passes with a beat between them (the idle tail in the keyframes) — one
+   sweep is easy to miss if you happen to be looking elsewhere. */
+@keyframes glow-sweep {
+  0% {
+    opacity: 0;
+    --mx: -20%;
+  }
+  10% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 1;
+    --mx: 120%;
+  }
+  50%,
+  100% {
+    opacity: 0;
+    --mx: 120%;
+  }
+}
+#anchor-cta.is-attract::before {
+  animation: glow-sweep 3.2s ease-in-out 2;
+  /* Punchier than the hover gradient it borrows: full-strength core and a
+     tighter falloff, so the travelling highlight stays legible through the
+     white glass instead of dissolving into it. */
+  background: radial-gradient(
+    circle at var(--mx, 50%) var(--my, 100%),
+    rgba(75, 205, 62, 1),
+    rgba(75, 205, 62, 0.6) 32%,
+    rgba(75, 205, 62, 0) 62%
+  );
+}
+/* Second half of the intensity: a green bloom on the pill itself, peaking as
+   the highlight crosses the middle. This reads OUTSIDE the glass, which is
+   what actually catches the eye — the gradient alone is muffled by the frost.
+   Returns to the resting drop shadow, not to nothing. */
+@keyframes cta-attract-bloom {
+  0%,
+  50%,
+  100% {
+    box-shadow: 0 4px 14px rgba(29, 31, 72, 0.1);
+  }
+  22% {
+    box-shadow: 0 4px 14px rgba(29, 31, 72, 0.1), 0 0 26px 5px rgba(75, 205, 62, 0.6);
+  }
+}
+#anchor-cta.is-attract {
+  animation: cta-attract-bloom 3.2s ease-in-out 2;
+}
+/* A real pointer beats the fake one: don't animate out from under someone who
+   is already hovering the thing we're advertising. */
+#anchor-cta.is-attract:hover::before {
+  animation: none;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  #anchor-cta.is-attract,
+  #anchor-cta.is-attract::before {
+    animation: none;
+  }
 }
 /* Top layer: the frosted white glass. Its backdrop blur softens both the page
    behind the button AND the green gradient above, so the tint reads gently. */
