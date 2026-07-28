@@ -734,8 +734,10 @@ body {
    when the pill first appears and on each label change, removed at animationend
    so it re-arms.
 
-   ONE pass per trigger, no idle tail and no repeat: the sweep marks an event
-   (the label just changed) rather than running as ambient decoration. */
+   ONE quick pass per trigger, no idle tail and no repeat: the sweep marks an
+   event (the label just changed) rather than running as ambient decoration.
+   ease-out rather than ease-in-out — at this speed an eased-in start just eats
+   the first third of the travel. */
 @keyframes glow-sweep {
   0% {
     opacity: 0;
@@ -753,7 +755,7 @@ body {
   }
 }
 #anchor-cta.is-attract::before {
-  animation: glow-sweep 1.5s ease-in-out 1;
+  animation: glow-sweep 0.85s ease-out 1;
   /* ABOVE the frosted glass for the sweep (resting/hover it stays beneath, at
      z-index 0, where the blur is meant to soften it into a tint). This is the
      whole reason the sweep reads as strongly as the hero button in the Home
