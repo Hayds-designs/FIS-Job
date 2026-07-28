@@ -13,6 +13,12 @@ let curX = -999, curY = -999; // raw pointer
 let fx = -999, fy = -999; // eased follower
 let visible = false;
 
+/* Last known pointer position, in viewport coords. Shared so scroll-driven
+ * effects can re-resolve what's under a *stationary* cursor — scrolling never
+ * fires pointermove, so effects that only listen for it go cold. `known` is
+ * false until the mouse has moved at least once (we genuinely don't know yet). */
+export const getPointer = () => ({ x: curX, y: curY, known: visible });
+
 window.addEventListener(
   "pointermove",
   (e) => {
@@ -57,3 +63,21 @@ document.addEventListener("pointerout", (e) => {
   const t = e.target.closest && e.target.closest("[data-cursor-label]");
   if (t && !t.contains(e.relatedTarget)) cursor.classList.remove("is-hover");
 });
+
+/* Re-resolve the pill against whatever is under the last known pointer.
+ * The listeners above only fire on pointer movement, so when an element's
+ * [data-cursor-label] is added or removed under a stationary mouse the pill
+ * would keep showing the old label until the mouse next moved. Call this
+ * after changing a label. */
+export function refreshCursor() {
+  if (!visible) return;
+  const el = document.elementFromPoint(curX, curY);
+  const t = el && el.closest && el.closest("[data-cursor-label]");
+  if (t) {
+    labelEl.textContent = t.getAttribute("data-cursor-label");
+    cursor.classList.toggle("on-dark", !!t.closest(".hero"));
+    cursor.classList.add("is-hover");
+  } else {
+    cursor.classList.remove("is-hover");
+  }
+}

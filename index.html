@@ -192,23 +192,38 @@
         </div>
 
         <div class="app-steps__panel" data-cursor-label="Next">
+          <!-- One image per step, cross-faded by the active step (main.js).
+               Filenames match the media folder's mixed casing exactly. -->
+          <div class="app-steps__bg" aria-hidden="true">
+            <img class="app-steps__bg-img is-active" src="/media/apply.jpg" alt="" />
+            <img class="app-steps__bg-img" src="/media/screen3.jpg" alt="" />
+            <img class="app-steps__bg-img" src="/media/Interviewv2.jpg" alt="" />
+            <img class="app-steps__bg-img" src="/media/offer.jpg" alt="" />
+          </div>
           <span class="app-steps__count card__counter">
             <span class="current">01</span>
             <span class="sep">/ 04</span>
           </span>
           <div class="app-steps__panel-inner">
             <article class="step-panel is-active">
-              <h3 class="step-panel__heading">Send us your application and CV to get started</h3>
+              <h3 class="step-panel__heading">Send us your application and CV to get started.</h3>
             </article>
             <article class="step-panel">
-              <h3 class="step-panel__heading">We review your experience and reach out to you</h3>
+              <h3 class="step-panel__heading">We review your experience and reach out to you.</h3>
             </article>
             <article class="step-panel">
-              <h3 class="step-panel__heading">Meet the team through a few interview conversations</h3>
+              <h3 class="step-panel__heading">Meet the team through a few interview conversations.</h3>
             </article>
             <article class="step-panel">
-              <h3 class="step-panel__heading">Receive your offer and start your onboarding</h3>
+              <h3 class="step-panel__heading">Receive your offer and start your onboarding.</h3>
             </article>
+          </div>
+
+          <!-- Same glass arrows as the benefits cards (.nav-btn), bottom-left
+               over the image. Disabled at the ends of the sequence. -->
+          <div class="nav-buttons app-steps__nav-buttons">
+            <button class="nav-btn app-steps__prev" aria-label="Previous step" data-cursor-label="Previous" disabled>&larr;</button>
+            <button class="nav-btn app-steps__next" aria-label="Next step" data-cursor-label="Next">&rarr;</button>
           </div>
         </div>
       </div>

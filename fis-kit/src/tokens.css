@@ -1,0 +1,75 @@
+/* ==================================================================== *
+ * FIS KIT — tokens
+ *
+ * Fonts, brand palette, type scale, the page gutter, and the base reset.
+ * Import this FIRST; everything else depends on the custom properties here.
+ * ==================================================================== */
+
+/* --- Fonts ---------------------------------------------------------- *
+ * Roobert in three weights. All three currently point at the TRIAL variable
+ * font, pinned to the right weight — it's the only file we have.
+ *
+ * >>> LICENCE: RoobertCollectionVF-TRIAL.woff2 is a TRIAL file. Resolve
+ * >>> licensing before anything client-facing. When you have the licensed
+ * >>> static faces, drop them in /public/fonts/ and add them as the FIRST
+ * >>> src entry of each face below (the trial file then acts as fallback):
+ * >>>   src: url("/fonts/Roobert-Light.woff2") format("woff2"),
+ * >>>        url("/fonts/RoobertCollectionVF-TRIAL.woff2") format("woff2-variations");
+ * ------------------------------------------------------------------- */
+@font-face {
+  font-family: "Roobert";
+  font-weight: 300; /* Light — headings */
+  font-style: normal;
+  font-display: swap;
+  src: url("/fonts/RoobertCollectionVF-TRIAL.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "Roobert";
+  font-weight: 400; /* Regular — body copy */
+  font-style: normal;
+  font-display: swap;
+  src: url("/fonts/RoobertCollectionVF-TRIAL.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "Roobert";
+  font-weight: 500; /* Medium — labels / nav / buttons */
+  font-style: normal;
+  font-display: swap;
+  src: url("/fonts/RoobertCollectionVF-TRIAL.woff2") format("woff2-variations");
+}
+
+:root {
+  /* --- FIS brand palette --- */
+  --fis-navy: #1d1f48;     /* dark surfaces */
+  --fis-white: #ffffff;    /* text on dark */
+  --fis-offwhite: #f2f2f2; /* light grey for card/section surfaces */
+  --fis-green: #4bcd3e;    /* primary accent */
+  --fis-secondary: #431c5b;/* accent variety (purple) */
+  --fis-light: #efefef;    /* light surface */
+  --fis-muted: #555555;    /* muted body text */
+
+  --font-sans: "Roobert", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Shared size for eyebrow labels and progress counters — keeps a label and
+     its counter reading at the same size wherever they're paired. */
+  --progress-size: 1rem;
+
+  /* THE single horizontal page inset. Sections set their own, larger fluid
+     insets at desktop widths; at <=768px everything defers to this so every
+     module lines up on one pair of edges. Always apply it with
+     padding-inline / margin-inline so vertical rhythm is untouched. */
+  --gutter: 16px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--fis-navy);
+  color: var(--fis-white);
+  font-family: var(--font-sans);
+  font-weight: 400; /* Regular — body copy */
+  -webkit-font-smoothing: antialiased;
+}

@@ -1,0 +1,79 @@
+/* ==================================================================== *
+ * FIS KIT — type scale
+ *
+ * Every size in the source project follows one pattern: clamp(min, Xvw, max),
+ * weight 300 for anything display-sized, negative tracking, tight leading.
+ * These classes are those exact values, named. Use them directly, or copy the
+ * declarations onto your own semantic selectors — either is fine.
+ *
+ * The vw middle term is what makes these fluid; don't replace it with a fixed
+ * size or headings stop scaling between the two breakpoints.
+ * ==================================================================== */
+
+/* Full-bleed statement type. Leading below 1 is deliberate — at this size the
+   default gap between lines reads as a hole. */
+.t-display-xl {
+  font-weight: 400;
+  font-size: clamp(5rem, 12vw, 11rem);
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+}
+
+/* Big list/step type — looser leading because it's usually stacked items. */
+.t-display-l {
+  font-weight: 300;
+  font-size: clamp(3rem, 6vw, 6rem);
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+}
+
+/* Page title. */
+.t-display-m {
+  font-weight: 300;
+  font-size: clamp(2.5rem, 7vw, 6rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+/* Card / panel heading — the workhorse. */
+.t-heading-l {
+  font-weight: 300;
+  font-size: clamp(2.25rem, 3.9vw, 4rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+/* Section heading. */
+.t-heading-m {
+  font-weight: 300;
+  font-size: clamp(2rem, 4.5vw, 3.5rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+/* Sub-heading within body copy. */
+.t-heading-s {
+  font-weight: 300;
+  font-size: clamp(1.5rem, 2.4vw, 2.15rem);
+  letter-spacing: -0.01em;
+}
+
+/* Lead paragraph / card body. */
+.t-body-l {
+  font-size: clamp(1.15rem, 1.5vw, 1.5rem);
+  line-height: 1.5;
+}
+
+/* Default running copy. Muted by default — it's almost always on a light
+   surface next to a navy heading. */
+.t-body-m {
+  font-size: 1.1rem;
+  line-height: 1.75;
+  color: var(--fis-muted);
+}
+
+/* Small supporting copy. */
+.t-body-s {
+  font-size: clamp(1rem, 1.3vw, 1.2rem);
+  line-height: 1.65;
+}

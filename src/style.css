@@ -56,6 +56,11 @@
   /* Shared size for the "Our capabilities" label and the progress counter. */
   --progress-size: 1rem;
 
+  /* Single horizontal page gutter. Sections set their own (larger, fluid)
+     insets on desktop; at <=768px they all defer to this so every module
+     lines up on one pair of edges. See "MOBILE GUTTER" at the bottom. */
+  --gutter: 16px;
+
   /* How far the hero gradient extends BELOW the fold, so it stays visible
      behind the job section's domed reveal (the job overlaps this much). */
   --hero-extend: 42vh;
@@ -317,19 +322,16 @@ body {
   place-items: center;
   transition: border-color 0.2s, color 0.2s, opacity 0.2s;
 }
-/* Soft green gradient wash on hover, matching the CTA (fades up from the
-   bottom). z-index:-1 keeps it above the glass but below the arrow. */
+/* Solid white fill on hover, with the arrow flipping to navy. z-index:-1 is
+   what makes this work: negative-z children paint above the element's own
+   background (the glass) but below its content (the arrow glyph), so the fill
+   hides the glass without hiding the arrow. */
 .nav-btn::before {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: radial-gradient(
-    circle at 50% 100%,
-    rgba(75, 205, 62, 0.95),
-    rgba(75, 205, 62, 0.3) 45%,
-    rgba(75, 205, 62, 0) 75%
-  );
+  background: var(--fis-white);
   opacity: 0;
   transition: opacity 0.35s ease;
   z-index: -1;
@@ -339,7 +341,8 @@ body {
   opacity: 1;
 }
 .nav-btn:hover:not(:disabled) {
-  border-color: var(--fis-green);
+  /* White too, so the ring reads as one solid circle rather than an outline. */
+  border-color: var(--fis-white);
   color: var(--fis-navy);
 }
 .nav-btn:disabled {
@@ -821,9 +824,21 @@ body {
   position: relative;
   display: grid; /* stack all cards in one cell → sizes to the tallest */
 }
+/* --stack must be REGISTERED, not just a plain custom property. The card
+   transform below is composed from it and has a transition on it; with an
+   unregistered property the substitution is a raw token swap that doesn't
+   reliably re-trigger the transition, so Chrome kept serving a stale matrix
+   (the fan rendered at arbitrary offsets, or not at all, and could push a
+   card past the page edge). Typing it makes --stack itself animatable, so
+   the transform tracks it exactly and interpolates properly. */
+@property --stack {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
 .job__cards > .job__card {
   grid-area: 1 / 1; /* every card shares the single grid cell */
-  transform: translateX(calc(var(--stack, 0) * 22px))
+  transform: translateX(calc(var(--stack, 0) * var(--stack-step, 22px)))
     scale(calc(1 - var(--stack, 0) * 0.045));
   z-index: calc(10 - var(--stack, 0));
   transition: transform 0.55s cubic-bezier(0.22, 0.61, 0.36, 1);
@@ -1189,7 +1204,7 @@ body {
   grid-template-columns: 1fr 1fr;
 }
 /* Left: the big Step 1–6 list. All steps stay in place; only opacity changes
-   between the active (filled) step and the static (50%) ones. */
+   between the active (filled) step and the faded-back static ones. */
 .app-steps__nav {
   position: relative;
   display: flex;
@@ -1216,7 +1231,7 @@ body {
   line-height: 1.22;
   letter-spacing: -0.02em;
   color: var(--fis-navy);
-  opacity: 0.3;
+  opacity: 0.2;
   transition: opacity 0.35s ease, color 0.35s ease;
 }
 .steps-list__item.is-active {
@@ -1226,13 +1241,72 @@ body {
 /* Right: a white rounded card that fills the column with 16px gaps (top/bottom/
    right); the active step's message cross-fades inside it, footer pinned below. */
 .app-steps__panel {
+  position: relative; /* containing block for the image layer */
+  overflow: hidden; /* clip the images to the rounded corners */
   display: flex;
   flex-direction: column;
   margin: 16px 16px 16px 0;
   padding: clamp(2rem, 4vw, 4rem);
-  background: var(--fis-white);
+  /* Navy rather than white: it's what shows while an image decodes, and it
+     backs the 35% overlay so the card never flashes light behind white text. */
+  background: var(--fis-navy);
   border-radius: 28px;
   cursor: pointer; /* click → next step */
+}
+/* Final step: nothing left to advance to, so the card stops advertising it. */
+.app-steps__panel.is-last {
+  cursor: default;
+}
+/* Per-step background images, stacked and cross-faded (is-active set in
+   main.js alongside the matching .step-panel, so image and copy move as one). */
+.app-steps__bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.app-steps__bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  /* Matches the .step-panel copy fade so they cross together. */
+  transition: opacity 0.4s ease;
+}
+.app-steps__bg-img.is-active {
+  opacity: 1;
+}
+/* 35% black scrim over the images, under the copy — one layer for the whole
+   stack so it doesn't double up during a cross-fade. */
+.app-steps__bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+}
+/* Card copy sits above the image layer and reads white on the darkened photo.
+   .nav-buttons is excluded — it carries its own position/z-index and this rule
+   would otherwise override its `position: absolute`. */
+.app-steps__panel > :not(.app-steps__bg):not(.nav-buttons) {
+  position: relative;
+  z-index: 1;
+}
+.app-steps__panel,
+.app-steps__panel .step-panel__heading {
+  color: var(--fis-white);
+}
+/* Reuses .nav-btn from the benefits cards, but anchored bottom-RIGHT here. The
+   same clamp(1rem, 2vw, 2rem) inset the benefits nav uses from its image edge
+   (the --media-padding in its offsets is the pin-to-image gap), measured from
+   the card edge since the image fills the card. `left: auto` is required to
+   release the inherited left anchor from .nav-buttons. Absolute offsets resolve
+   against the padding box, so the card's own padding doesn't add in. */
+.app-steps__nav-buttons {
+  left: auto;
+  right: clamp(1rem, 2vw, 2rem);
+  bottom: clamp(1rem, 2vw, 2rem);
 }
 /* Counter, top-left of the card (updated per active step in main.js). */
 .app-steps__count {
@@ -1241,12 +1315,19 @@ body {
 .app-steps__panel-inner {
   flex: 1;
   display: grid;
-  align-content: center;
+  /* Not centred: the copy's vertical position comes from the padding-top
+     main.js measures, which lands its first line on "Apply" in the left-hand
+     list (that list is centred, so CSS alone can't know where it sits). */
+  align-content: start;
 }
 .step-panel {
   grid-area: 1 / 1;
   display: flex;
-  align-items: center;
+  /* All four panels share one grid cell, so the cell is as tall as the LONGEST
+     heading and every panel stretches to that height. Top-align so every step's
+     FIRST line lands on one line regardless of how many lines it runs to —
+     that's the line main.js matches to "Apply" on the left. */
+  align-items: flex-start;
   opacity: 0;
   transform: translateY(16px);
   transition: opacity 0.4s ease,
@@ -1260,7 +1341,10 @@ body {
 }
 .step-panel__heading {
   font-weight: 300;
-  font-size: clamp(2.25rem, 3.9vw, 4rem); /* same as the benefits card heading */
+  /* +8px on every bound of the benefits .card__heading value
+     (clamp(2.25rem, 3.9vw, 4rem)) so the whole fluid curve shifts up rather
+     than only the floor or the ceiling. 36→44px, 64→72px. */
+  font-size: clamp(2.75rem, calc(3.9vw + 8px), 4.5rem);
   line-height: 1.05;
   letter-spacing: -0.02em;
   margin: 0;
@@ -1286,6 +1370,11 @@ body {
   .app-steps__count {
     display: none;
   }
+  /* Unpinned here, so there's no scroll range to step through — same as the
+     benefits carousel, which hides its nav at this size too. */
+  .app-steps__nav-buttons {
+    display: none;
+  }
   .app-steps__panel-inner {
     display: block;
     counter-reset: step;
@@ -1297,7 +1386,9 @@ body {
     pointer-events: auto;
     counter-increment: step;
     padding: 1.5rem 0;
-    border-top: 1px solid rgba(29, 31, 72, 0.12);
+    /* Was navy-on-white; the card is a darkened photo now, so the divider
+       has to be light or it disappears. */
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
   }
   .step-panel:first-child {
     border-top: none;
@@ -1774,4 +1865,74 @@ body {
   font-size: clamp(5rem, 12vw, 11rem);
   line-height: 0.92;
   letter-spacing: -0.02em;
+}
+
+/* ==================================================================== *
+ * MOBILE GUTTER (<= 768px)
+ *
+ * Every module owns its own fluid horizontal inset on desktop — 6vw here,
+ * a flat 2rem there, 92vw/94vw content caps elsewhere — which collapsed to
+ * a different number in each section once the viewport got narrow (40px on
+ * the job copy, 32px on the team section, 20px on the benefits heading,
+ * ~19px on the steps card...). Below, they all defer to --gutter so every
+ * edge on mobile lines up.
+ *
+ * Deliberately padding-inline / margin-inline only: each section keeps the
+ * vertical rhythm it already had. Last block in the file so it also wins
+ * over the earlier <=820px queries, which still apply at these widths.
+ * ==================================================================== */
+@media (max-width: 768px) {
+  /* Hero — drop the 92vw cap so the gutter alone sets the edges. */
+  .hero__content {
+    width: 100%;
+    padding-inline: var(--gutter);
+  }
+
+  /* Job description — one padding feeds both the copy and the sticky card. */
+  .job {
+    padding-inline: var(--gutter);
+  }
+  /* The card stack fans right by --stack-step per card. With the card now
+     flush to the gutter there's no slack left for a 22px fan, so the third
+     card's right edge pushed ~2px past the viewport (a real horizontal
+     scroll). 8px keeps the deepest card landing on the gutter instead. */
+  .job__cards {
+    --stack-step: 8px;
+  }
+
+  /* Benefits carousel: scroll padding sets the first/last card's edge, and
+     the slide width makes a snapped card land inside the same gutters
+     (was 84%, which centred a card ~30px in — see note in chat). */
+  .slider-pin .swiper-wrapper {
+    padding-inline: var(--gutter);
+    gap: var(--gutter);
+  }
+  .slider-pin .swiper-slide {
+    flex-basis: calc(100% - 2 * var(--gutter));
+    width: calc(100% - 2 * var(--gutter));
+  }
+  .benefits-heading {
+    padding-inline: var(--gutter);
+  }
+
+  .team-people {
+    padding-inline: var(--gutter);
+  }
+
+  /* Culture — the heading block only; the dot/video field stays full-bleed. */
+  .dotgrid__content {
+    max-width: 100%;
+    padding-inline: var(--gutter);
+  }
+
+  /* Application steps — the white card is inset by margin, not padding. */
+  .app-steps__panel {
+    margin-inline: var(--gutter);
+  }
+
+  /* Apply overlay — the panel is full-bleed, so its columns carry the gutter. */
+  .apply-overlay__left,
+  .apply-overlay__right {
+    padding-inline: var(--gutter);
+  }
 }

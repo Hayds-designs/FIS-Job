@@ -3,7 +3,7 @@ import "swiper/css";
 import "./style.css";
 import "./hero.js";
 import "./hero-gradient.js";
-import "./cursor.js";
+import { getPointer, refreshCursor } from "./cursor.js";
 import { initAnchoredCTA } from "./cta.js";
 
 // Always start at the top. Chrome's default scroll restoration ("auto")
@@ -376,7 +376,7 @@ if (jobCarousel) {
   const zone = jobCarousel.querySelector(".job__zone");
   const titleEl = jobCarousel.querySelector(".job__timeline-title");
   const track = jobCarousel.querySelector(".job__timeline-track");
-  const CARD_MS = 10000; // time each card is shown / the bar takes to fill
+  const CARD_MS = 6000; // time each card is shown / the bar takes to fill
   let idx = 0;
   let timer = null;
 
@@ -681,7 +681,13 @@ const appSteps = document.querySelector(".app-steps");
 if (appSteps) {
   const items = [...appSteps.querySelectorAll(".steps-list__item")];
   const panels = [...appSteps.querySelectorAll(".step-panel")];
+  const backdrops = [...appSteps.querySelectorAll(".app-steps__bg-img")];
   const counter = appSteps.querySelector(".app-steps__count .current");
+  // Declared here (not beside the click handler below) because setActive runs
+  // via the onScroll() call further down, before that point would be reached.
+  const panel = appSteps.querySelector(".app-steps__panel");
+  const prevStep = appSteps.querySelector(".app-steps__prev");
+  const nextStep = appSteps.querySelector(".app-steps__next");
   const N = Math.min(items.length, panels.length);
   let cur = -1;
   const setActive = (i) => {
@@ -689,7 +695,31 @@ if (appSteps) {
     cur = i;
     items.forEach((it, j) => it.classList.toggle("is-active", j === i));
     panels.forEach((p, j) => p.classList.toggle("is-active", j === i));
+    // Backdrop cross-fades with the copy. Kept off the N floor so a missing
+    // image just leaves the previous one up rather than breaking the step.
+    backdrops.forEach((b, j) => b.classList.toggle("is-active", j === i));
     if (counter) counter.textContent = String(i + 1).padStart(2, "0");
+    // Final step has nowhere to advance to, so drop the "Next" affordance:
+    // no cursor pill, no pointer cursor, and the click below is a no-op.
+    if (panel) {
+      const last = i === N - 1;
+      panel.classList.toggle("is-last", last);
+      if (last) panel.removeAttribute("data-cursor-label");
+      else panel.setAttribute("data-cursor-label", "Next");
+      // The pill only re-reads the label on pointer movement, and steps change
+      // on scroll — refresh it so a stationary cursor doesn't keep "Next".
+      refreshCursor();
+    }
+    // Arrows dim at the ends. The cursor label comes off with them, otherwise
+    // the pill would still offer "Next"/"Previous" over a dead button.
+    [[prevStep, i === 0, "Previous"], [nextStep, i === N - 1, "Next"]].forEach(
+      ([btn, off, label]) => {
+        if (!btn) return;
+        btn.disabled = off;
+        if (off) btn.removeAttribute("data-cursor-label");
+        else btn.setAttribute("data-cursor-label", label);
+      }
+    );
   };
   let pending = false;
   const onScroll = () => {
@@ -703,20 +733,78 @@ if (appSteps) {
       setActive(Math.min(N - 1, Math.floor(p * N)));
     });
   };
-  window.addEventListener("scroll", onScroll, { passive: true });
-  window.addEventListener("resize", onScroll);
-  onScroll();
+  // Sit the card copy's FIRST line on "Apply" (the first item in the left list)
+  // so the two text blocks share a top edge. The list is vertically centred, so
+  // its position depends on its own height and can't be expressed in CSS —
+  // measure the gap and push the copy down by it.
+  //
+  // The two blocks are different sizes, so matching their line-box tops would
+  // still leave the glyphs looking off by the difference in half-leading
+  // ((line-height - font-size) / 2). Correcting for that aligns what the eye
+  // reads as the top of the text rather than the top of the invisible box.
+  const inner = appSteps.querySelector(".app-steps__panel-inner");
+  const halfLeading = (el) => {
+    const cs = getComputedStyle(el);
+    const fs = parseFloat(cs.fontSize);
+    const lh = cs.lineHeight === "normal" ? fs * 1.2 : parseFloat(cs.lineHeight);
+    return (lh - fs) / 2;
+  };
+  const alignCopy = () => {
+    const first = items[0];
+    // Must be the ACTIVE panel: inactive ones carry a translateY(16px) offset
+    // for the cross-fade, which would skew the measurement by that much.
+    const heading = (panels[cur] || panels[0])?.querySelector(
+      ".step-panel__heading"
+    );
+    if (!inner || !first || !heading) return;
+    // Stacked-list layout (<=820px) hides the nav — nothing to align to.
+    if (!first.offsetParent) {
+      inner.style.paddingTop = "";
+      return;
+    }
+    inner.style.paddingTop = "0px"; // measure from a known base
+    const delta =
+      first.getBoundingClientRect().top + halfLeading(first) -
+      (heading.getBoundingClientRect().top + halfLeading(heading));
+    inner.style.paddingTop = `${Math.max(0, delta)}px`;
+  };
 
-  // Click the card → smooth-scroll to the next step (wraps) so the active step
-  // and cursor "Next" advance.
-  const panel = appSteps.querySelector(".app-steps__panel");
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", () => {
+    onScroll();
+    alignCopy();
+  });
+  onScroll();
+  alignCopy();
+  // Re-run once webfonts land, since Roobert's metrics change both blocks' size.
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(alignCopy);
+
+  // Steps are selected by scroll position, so "go to step k" means scrolling to
+  // the middle of that step's slice of the pinned section's range.
+  const goToStep = (k) => {
+    if (k < 0 || k > N - 1) return;
+    const range = appSteps.offsetHeight - window.innerHeight;
+    if (range <= 0) return; // unpinned (small screens) — nothing to scrub
+    const absTop = window.scrollY + appSteps.getBoundingClientRect().top;
+    window.scrollTo({ top: absTop + ((k + 0.5) / N) * range, behavior: "smooth" });
+  };
+
+  // Click the card → next step. No longer wraps: the final step is the end.
   if (panel && window.matchMedia("(hover: hover)").matches) {
-    panel.addEventListener("click", () => {
-      const range = appSteps.offsetHeight - window.innerHeight;
-      if (range <= 0) return;
-      const k = (cur + 1) % N;
-      const absTop = window.scrollY + appSteps.getBoundingClientRect().top;
-      window.scrollTo({ top: absTop + ((k + 0.5) / N) * range, behavior: "smooth" });
+    panel.addEventListener("click", () => goToStep(cur + 1));
+  }
+  // Arrows step both ways. stopPropagation so a click doesn't also bubble to
+  // the card handler above and advance a second time.
+  if (prevStep) {
+    prevStep.addEventListener("click", (e) => {
+      e.stopPropagation();
+      goToStep(cur - 1);
+    });
+  }
+  if (nextStep) {
+    nextStep.addEventListener("click", (e) => {
+      e.stopPropagation();
+      goToStep(cur + 1);
     });
   }
 }
@@ -818,12 +906,20 @@ if (dotGroup) {
   };
   build();
 
-  // fillP (scroll through the pinned section) grows every circle uniformly;
-  // hover adds extra radius near the cursor on top.
-  let fillP = 0, mx = -9999, my = -9999, raf = null;
+  // Two chained scroll phases, then hover on top:
+  //   introP — section entering the viewport: circles grow 0 → BASE_R, so the
+  //            grid blooms in rather than popping in at full size. Reaches 1
+  //            just before the pin engages (see INTRO_SPAN).
+  //   fillP  — scroll through the pinned section: BASE_R → FILL_R.
+  // Because introP hits 1 exactly as fillP leaves 0, the handoff is seamless.
+  const INTRO_SPAN = 0.6; // fraction of a viewport height the bloom takes
+  // Reduced motion: skip the bloom, dots start at their resting size.
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let introP = 0, fillP = 0, mx = -9999, my = -9999, raf = null;
   const render = () => {
     raf = null;
-    const scrollR = BASE_R + (FILL_R - BASE_R) * fillP;
+    const baseR = BASE_R * introP;
+    const scrollR = baseR + (FILL_R - BASE_R) * fillP;
     const hovering = mx > -9998;
     for (const d of dots) {
       let f = 0;
@@ -831,7 +927,9 @@ if (dotGroup) {
         const dist = Math.hypot(d.x - mx, d.y - my);
         if (dist < RADIUS) f = 1 - dist / RADIUS;
       }
-      const rad = scrollR + HOVER_ADD * f;
+      // Hover scales with the bloom too, so it can't punch out full-size blobs
+      // while the grid is still growing in.
+      const rad = scrollR + HOVER_ADD * f * introP;
       d.el.setAttribute("r", rad.toFixed(2));
     }
   };
@@ -839,11 +937,49 @@ if (dotGroup) {
     if (!raf) raf = requestAnimationFrame(render);
   };
 
+  // Cursor interaction only on hover-capable (desktop) devices.
+  const canHover = window.matchMedia("(hover: hover)").matches;
+
+  const setFromClient = (clientX, clientY) => {
+    const r = dotField.getBoundingClientRect();
+    mx = clientX - r.left;
+    my = clientY - r.top;
+    schedule();
+  };
+  const clearHover = () => {
+    mx = -9999;
+    my = -9999;
+    schedule();
+  };
+
+  // Scrolling moves the section under a stationary cursor without firing a
+  // single pointer event, so the blob would only wake up once the mouse
+  // twitched. Re-resolve the last known pointer position against the section
+  // on each scroll instead. elementFromPoint (rather than rect maths) so an
+  // overlay or the pinned content stacking on top still reads correctly.
+  const syncStationaryPointer = () => {
+    const p = getPointer();
+    if (!p.known) return; // mouse hasn't moved yet — position unknown
+    const el = document.elementFromPoint(p.x, p.y);
+    if (el && dotSection.contains(el)) setFromClient(p.x, p.y);
+    else if (mx > -9998) clearHover();
+  };
+
+  const clamp01 = (n) => Math.max(0, Math.min(1, n));
+  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+
   const onScroll = () => {
-    const range = dotSection.offsetHeight - window.innerHeight;
+    const vh = window.innerHeight;
+    const range = dotSection.offsetHeight - vh;
     const top = dotSection.getBoundingClientRect().top;
-    const p = range > 0 ? Math.max(0, Math.min(1, -top / range)) : 0;
+
+    // Bloom: top travels from vh (section's first pixel at the viewport floor)
+    // to 0 (pinned). Eased so the dots surge early and settle gently.
+    introP = reduceMotion ? 1 : easeOut(clamp01((vh - top) / (vh * INTRO_SPAN)));
+
+    const p = range > 0 ? clamp01(-top / range) : 0;
     fillP = Math.min(1, p / 0.85); // fully filled just before scroll releases
+    if (canHover) syncStationaryPointer();
     schedule();
   };
   window.addEventListener("scroll", onScroll, { passive: true });
@@ -853,23 +989,13 @@ if (dotGroup) {
   });
   onScroll();
 
-  // Cursor interaction only on hover-capable (desktop) devices.
-  if (window.matchMedia("(hover: hover)").matches) {
+  if (canHover) {
     dotSection.addEventListener(
       "pointermove",
-      (e) => {
-        const r = dotField.getBoundingClientRect();
-        mx = e.clientX - r.left;
-        my = e.clientY - r.top;
-        schedule();
-      },
+      (e) => setFromClient(e.clientX, e.clientY),
       { passive: true }
     );
-    dotSection.addEventListener("pointerleave", () => {
-      mx = -9999;
-      my = -9999;
-      schedule();
-    });
+    dotSection.addEventListener("pointerleave", clearHover);
   }
 }
 

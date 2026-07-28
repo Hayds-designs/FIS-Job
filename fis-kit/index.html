@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FIS kit — components</title>
+    <style>
+      /* Demo-page-only scaffolding. None of this is part of the kit — it just
+         gives the components somewhere to live. Delete it all. */
+      .demo {
+        min-height: 100vh;
+        display: grid;
+        align-content: center;
+        gap: 2rem;
+        padding-block: clamp(5rem, 12vh, 9rem);
+        padding-inline: clamp(2.5rem, 6vw, 7rem);
+      }
+      .demo--light { background: var(--fis-offwhite); color: var(--fis-navy); }
+      .demo--dark  { background: var(--fis-navy);     color: var(--fis-white); }
+      .demo__row { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
+      .demo__note { font-size: 0.85rem; opacity: 0.6; margin: 0; }
+      .hero { position: relative; overflow: hidden; }
+      #hero-gradient { position: absolute; inset: 0; z-index: 0; }
+      .hero > .hero__content { position: relative; z-index: 2; }
+      /* Pinning the nav arrows — the kit ships them position-neutral. */
+      .demo__arrow-box {
+        position: relative;
+        min-height: 220px;
+        border-radius: 28px;
+        overflow: hidden;
+        background: linear-gradient(120deg, #1d1f48, #045d7c);
+      }
+      .demo__arrow-box .nav-buttons {
+        position: absolute;
+        right: clamp(1rem, 2vw, 2rem);
+        bottom: clamp(1rem, 2vw, 2rem);
+        z-index: 10;
+      }
+      /* The kit's mobile gutter convention, applied to this page's blocks. */
+      @media (max-width: 768px) {
+        .demo { padding-inline: var(--gutter); }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- HERO. `.hero` is meaningful: cursor.js adds .on-dark to the cursor
+         label for [data-cursor-label] elements inside it. -->
+    <section class="hero demo demo--dark" id="hero" data-cta="See components" data-cta-target="components">
+      <div id="hero-gradient" aria-hidden="true"></div>
+      <div class="hero__content">
+        <h1 class="t-display-m" style="margin: 0">FIS visual language</h1>
+        <p class="t-body-l" style="max-width: 40ch; opacity: 0.75">
+          Move the cursor. Hover
+          <a href="#" data-cursor-label="This is the cursor pill" style="color: var(--fis-green)">this link</a>
+          to see the label pill expand.
+        </p>
+      </div>
+    </section>
+
+    <!-- TYPE SCALE -->
+    <section class="demo demo--light" id="type" data-cta="Type scale" data-cta-target="type">
+      <p class="card__label"><span class="dot"></span>Type scale</p>
+      <p class="t-display-l" style="margin: 0">Display L</p>
+      <p class="t-heading-l" style="margin: 0">Heading L — the workhorse</p>
+      <p class="t-heading-s" style="margin: 0">Heading S</p>
+      <p class="t-body-m" style="margin: 0; max-width: 60ch">
+        Body M. Muted by default, because it's almost always on a light surface
+        next to a navy heading. Every size is a clamp, so it scales fluidly
+        between breakpoints rather than stepping.
+      </p>
+    </section>
+
+    <!-- COMPONENTS -->
+    <section class="demo demo--light" id="components" data-cta="Components" data-cta-target="components">
+      <div class="card__progress">
+        <p class="card__label" style="margin: 0"><span class="dot"></span>Label and counter</p>
+        <span class="card__counter"><span class="current">01</span> <span class="sep">/ 04</span></span>
+      </div>
+
+      <div class="demo__row">
+        <a class="btn-apply" href="#" data-cursor-label="Apply pill"><span class="btn-apply__text">Apply now</span></a>
+        <p class="demo__note">Purple wipe on hover. The inner span is required.</p>
+      </div>
+
+      <div class="demo__arrow-box">
+        <div class="nav-buttons">
+          <button class="nav-btn" aria-label="Previous" data-cursor-label="Previous" disabled>&larr;</button>
+          <button class="nav-btn" aria-label="Next" data-cursor-label="Next">&rarr;</button>
+        </div>
+      </div>
+      <p class="demo__note">
+        Arrows fill solid white with a navy glyph on hover; the left one is
+        <code>disabled</code>. The kit ships them position-neutral — this page
+        pins them bottom-right (see the inline styles above).
+      </p>
+    </section>
+
+    <!-- Gap between sections: the anchored CTA shrinks back to a dot here. -->
+    <div style="height: 60vh; background: var(--fis-light)"></div>
+
+    <!-- OVERLAY TRIGGER. data-cta-target="apply" makes cta.js dispatch the
+         `open-apply` event instead of scrolling. -->
+    <section class="demo demo--dark" id="form" data-cta="Open the form" data-cta-target="apply">
+      <h2 class="t-heading-m" style="margin: 0">Slide-up overlay</h2>
+      <p class="t-body-l" style="margin: 0; max-width: 46ch; opacity: 0.75">
+        Click the pill at the bottom of the screen. Close with the ×, the scrim,
+        or Escape.
+      </p>
+    </section>
+
+    <!-- The overlay itself (OPT-IN — delete with overlay.css / overlay.js). -->
+    <div class="apply-overlay" id="apply" aria-hidden="true">
+      <div class="apply-overlay__scrim" data-apply-close></div>
+      <div class="apply-overlay__panel" role="dialog" aria-modal="true" aria-label="Example form">
+        <button class="apply-overlay__close" data-apply-close aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+        <div class="apply-overlay__grid">
+          <div class="apply-overlay__left">
+            <h2 class="apply-overlay__heading">A frosted panel</h2>
+            <p class="apply-overlay__body">
+              Rises from the bottom over a blurred scrim. Two columns on
+              desktop, stacked and scrollable below 820px.
+            </p>
+          </div>
+          <div class="apply-overlay__right">
+            <form class="apply-form__form" novalidate>
+              <div class="field">
+                <label for="k-name">Name</label>
+                <input id="k-name" type="text" placeholder="Enter your name" />
+              </div>
+              <div class="field">
+                <label for="k-email">Email address</label>
+                <input id="k-email" type="email" placeholder="Enter your email address" />
+              </div>
+              <div class="field">
+                <label for="k-file">Upload a file</label>
+                <label class="file-field" for="k-file">
+                  <input id="k-file" type="file" />
+                  <span class="file-field__btn">Choose file</span>
+                  <span class="file-field__name">No file selected</span>
+                </label>
+              </div>
+              <p class="apply-form__note">
+                <span class="apply-form__i" aria-hidden="true">i</span>
+                No backend wired up — submit is prevented.
+              </p>
+              <button type="submit" class="apply-form__submit">
+                <span class="apply-form__submit-label">Send</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Anchored contextual CTA. This exact markup is what cta.js expects. -->
+    <button id="anchor-cta" aria-label="Contextual action">
+      <span class="anchor-cta__label"><span class="anchor-cta__text"></span></span>
+    </button>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

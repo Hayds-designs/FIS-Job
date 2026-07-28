@@ -1,0 +1,351 @@
+/* ==================================================================== *
+ * FIS KIT — components
+ *
+ * Each block below is self-contained. Delete any you don't need.
+ *   .card__label / .card__counter   eyebrow label + progress counter
+ *   .nav-buttons / .nav-btn         circular glass arrows
+ *   .btn-apply                      green pill with purple wipe
+ *   #anchor-cta                     fixed contextual CTA  (needs cta.js)
+ *   .fis-cursor                     custom cursor         (needs cursor.js)
+ * ==================================================================== */
+
+/* ---------------------------------------------------------------- *
+ * Eyebrow label + progress counter. Designed as a pair: both read at
+ * --progress-size so they sit on the same optical line.
+ * --card-accent overrides the green per-context.
+ * ---------------------------------------------------------------- */
+.card__progress {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  color: inherit;
+}
+.card__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  font-size: var(--progress-size, 1rem);
+  font-weight: 500; /* Medium */
+}
+.card__label .dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--card-accent, var(--fis-green));
+}
+.card__counter {
+  font-size: var(--progress-size, 1rem);
+  font-weight: 500; /* Medium — matches the label weight/size */
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums; /* digits don't jitter as they change */
+}
+.card__counter .current {
+  font-weight: 500;
+  color: var(--card-accent, var(--fis-green));
+}
+.card__counter .sep {
+  opacity: 0.5;
+}
+
+/* ---------------------------------------------------------------- *
+ * Circular glass nav arrows.
+ *
+ * NOTE: position-neutral in the kit. In the source project .nav-buttons was
+ * absolutely positioned against a specific card image inset; here it's a plain
+ * flex row so YOU place it. To pin it inside a positioned parent:
+ *   .my-parent { position: relative; }
+ *   .my-parent .nav-buttons {
+ *     position: absolute; right: clamp(1rem, 2vw, 2rem);
+ *     bottom: clamp(1rem, 2vw, 2rem); z-index: 10;
+ *   }
+ * Absolute offsets resolve against the PADDING box, so the parent's own
+ * padding does NOT add to those numbers.
+ * ---------------------------------------------------------------- */
+.nav-buttons {
+  display: flex;
+  gap: 0.75rem;
+}
+.nav-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.15); /* glassy blurred container */
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--fis-white);
+  font-family: var(--font-sans);
+  font-weight: 500; /* Medium */
+  font-size: 1rem;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: border-color 0.2s, color 0.2s, opacity 0.2s;
+}
+/* Solid white fill on hover, with the arrow flipping to navy. z-index:-1 is
+   what makes this work: negative-z children paint above the element's own
+   background (the glass) but below its content (the arrow glyph), so the fill
+   hides the glass without hiding the arrow. Don't "tidy" this away. */
+.nav-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--fis-white);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  z-index: -1;
+  pointer-events: none;
+}
+.nav-btn:hover:not(:disabled)::before {
+  opacity: 1;
+}
+.nav-btn:hover:not(:disabled) {
+  /* White too, so the ring reads as one solid circle rather than an outline. */
+  border-color: var(--fis-white);
+  color: var(--fis-navy);
+}
+.nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------- *
+ * Apply button — green pill, purple wipe on hover.
+ * Markup: <a class="btn-apply"><span class="btn-apply__text">…</span></a>
+ * The inner span is REQUIRED: it sits above the wiping ::before layer.
+ * ---------------------------------------------------------------- */
+.btn-apply {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  padding: 0.95rem 2rem;
+  border-radius: 999px;
+  background: var(--fis-green);
+  color: var(--fis-navy);
+  font-weight: 500; /* Medium */
+  font-size: 1rem;
+  text-decoration: none;
+  box-shadow: 0 8px 24px rgba(75, 205, 62, 0.28);
+  transition: color 0.3s ease, box-shadow 0.3s ease, transform 0.2s ease;
+}
+/* Purple fill that wipes across on hover. */
+.btn-apply::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--fis-secondary);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
+  z-index: 0;
+}
+.btn-apply__text {
+  position: relative;
+  z-index: 1;
+}
+.btn-apply:hover {
+  color: #fff;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(67, 28, 91, 0.4);
+}
+.btn-apply:hover::before {
+  transform: scaleX(1);
+}
+
+/* ---------------------------------------------------------------- *
+ * Anchored contextual CTA — fixed bottom-centre. A dot in the gaps between
+ * sections, expanding into a labelled pill matching whichever
+ * section[data-cta] is at the reading line. Driven by cta.js.
+ * ---------------------------------------------------------------- */
+#anchor-cta {
+  position: fixed;
+  left: 50%;
+  bottom: 40px;
+  transform: translateX(-50%);
+  z-index: 60;
+  height: 28px;
+  width: 28px;
+  min-width: 28px;
+  padding: 0;
+  border-radius: 50%;
+  /* Glass + green tint are layered in ::before / ::after (see below). */
+  background: transparent;
+  color: var(--fis-navy);
+  border: none;
+  /* Soft neutral drop shadow to lift the pill off the page. */
+  box-shadow: 0 4px 14px rgba(29, 31, 72, 0.1);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  transition: height 0.55s cubic-bezier(0.19, 1, 0.22, 1),
+    width 0.55s cubic-bezier(0.19, 1, 0.22, 1),
+    min-width 0.55s cubic-bezier(0.19, 1, 0.22, 1),
+    padding 0.55s cubic-bezier(0.19, 1, 0.22, 1),
+    border-radius 0.55s cubic-bezier(0.19, 1, 0.22, 1),
+    background 0.3s ease, color 0.3s ease;
+}
+/* Bottom layer: a soft green gradient that washes up from the bottom on
+   hover. It sits BEHIND the glass (::after) so the backdrop blur diffuses it
+   into a soft tint rather than a hard gradient. */
+#anchor-cta::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  /* Radial glow centred on the pointer (--mx/--my set in cta.js), so the
+     greenest point tracks the cursor across the pill. */
+  background: radial-gradient(
+    circle at var(--mx, 50%) var(--my, 100%),
+    rgba(75, 205, 62, 0.95),
+    rgba(75, 205, 62, 0.3) 45%,
+    rgba(75, 205, 62, 0) 75%
+  );
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+#anchor-cta:hover::before {
+  opacity: 1;
+}
+/* Top layer: the frosted white glass. Its backdrop blur softens both the page
+   behind the button AND the green gradient above, so the tint reads gently. */
+#anchor-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.6);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  pointer-events: none;
+}
+#anchor-cta .anchor-cta__label {
+  position: relative;
+  z-index: 2;
+  font-size: 13px;
+  font-weight: 700; /* Bold */
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0;
+  transition: opacity 0.3s ease 0.12s;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+#anchor-cta .anchor-cta__text {
+  display: inline-block;
+  transition: transform 0.3s cubic-bezier(0.19, 1, 0.22, 1), opacity 0.3s ease;
+}
+#anchor-cta .anchor-cta__text.roll-out {
+  transform: translateY(-140%);
+  opacity: 0;
+}
+#anchor-cta .anchor-cta__text.at-bottom {
+  transform: translateY(140%);
+  opacity: 0;
+  transition: none;
+}
+#anchor-cta.expanded {
+  height: 48px;
+  width: auto;
+  min-width: 200px;
+  padding: 0 30px;
+  border-radius: 999px;
+}
+#anchor-cta.expanded .anchor-cta__label {
+  opacity: 1;
+}
+/* Optional: shrink to a tiny 12px green dot (add .mini from your own code). */
+#anchor-cta.mini {
+  width: 12px;
+  height: 12px;
+  min-width: 12px;
+}
+
+/* ---------------------------------------------------------------- *
+ * Custom cursor — green dot follower that expands into a labelled pill over
+ * anything carrying [data-cursor-label]. Driven by cursor.js. It does NOT
+ * replace the native cursor; it trails it.
+ * ---------------------------------------------------------------- */
+.fis-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  transform: translate(var(--cx, -200px), var(--cy, -200px));
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+  will-change: transform;
+}
+.fis-cursor.is-visible {
+  opacity: 1;
+}
+/* Sits below-right of the native pointer so both stay visible. A softened
+   translucent green (frosted via backdrop blur) rather than solid green; an
+   8px corner radius so the expanded pill reads as a rounded rectangle (the
+   12px resting dot stays circular since the radius exceeds its half-size). */
+.fis-cursor__pill {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  display: flex;
+  align-items: center;
+  width: auto;
+  min-width: 12px;
+  max-width: 12px;
+  height: 12px;
+  padding: 0;
+  border-radius: 8px;
+  background: rgba(75, 205, 62, 0.5);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    height 0.22s ease, padding 0.22s ease, top 0.22s ease;
+}
+.fis-cursor__label {
+  color: var(--fis-navy);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 0.82rem;
+  letter-spacing: 0.01em;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+/* Expanded pill state on hover of [data-cursor-label] elements. */
+.fis-cursor.is-hover .fis-cursor__pill {
+  height: 34px;
+  max-width: 260px;
+  padding: 0 16px;
+  top: 5px;
+}
+.fis-cursor.is-hover .fis-cursor__label {
+  opacity: 1;
+}
+/* White label over dark sections — cursor.js adds .on-dark for elements
+   inside .hero; change that selector in cursor.js to match your own markup. */
+.fis-cursor.on-dark .fis-cursor__label {
+  color: #fff;
+}
+/* Touch devices: no custom cursor. */
+@media (hover: none) {
+  .fis-cursor {
+    display: none;
+  }
+}

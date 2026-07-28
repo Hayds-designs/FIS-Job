@@ -1,0 +1,122 @@
+/* Anchored contextual CTA (adapted from the anchored-cta-prototype).
+ * A device fixed at the bottom-centre: a dot in the gaps, expanding into a
+ * labelled pill whose text changes to match the section at the reading line.
+ * The label rolls over when moving straight from one section to another. */
+export function initAnchoredCTA() {
+  const cta = document.getElementById("anchor-cta");
+  if (!cta) return;
+  const textEl = cta.querySelector(".anchor-cta__text");
+  const sections = [...document.querySelectorAll("section[data-cta]")];
+  if (!sections.length) return;
+
+  // Where the device conceptually "reads" the page (near the bottom).
+  const readingLine = () => window.innerHeight * 0.78;
+
+  let current = null;
+  let currentLabel = null;
+  let rollTimer = null;
+
+  // Roll the current label up and out, bring the next up from below.
+  function rollText(newText) {
+    if (rollTimer) clearTimeout(rollTimer);
+    textEl.classList.remove("at-bottom");
+    textEl.classList.add("roll-out");
+    rollTimer = setTimeout(() => {
+      textEl.textContent = newText;
+      textEl.classList.remove("roll-out");
+      textEl.classList.add("at-bottom"); // jump below, no transition
+      void textEl.offsetWidth; // reflow
+      textEl.classList.remove("at-bottom"); // animate up into place
+      rollTimer = null;
+    }, 260);
+  }
+
+  function pickSection() {
+    const line = readingLine();
+    // Reverse order so the topmost / most-recent section on the line wins
+    // (sections can overlap during pinning/reveal).
+    for (let i = sections.length - 1; i >= 0; i--) {
+      const r = sections[i].getBoundingClientRect();
+      const onLine = r.top <= line && r.bottom >= line;
+      const visibleEnough =
+        Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0) >
+        window.innerHeight * 0.35;
+      if (onLine && visibleEnough) return sections[i];
+    }
+    return null;
+  }
+
+  function update() {
+    const s = pickSection();
+    if (s === current) return;
+    current = s;
+    if (!s) {
+      cta.classList.remove("expanded"); // section → gap: shrink to a dot
+      currentLabel = null;
+      return;
+    }
+    const label = s.getAttribute("data-cta");
+    // Same label across sections (e.g. hero → job) — no transition needed.
+    if (label === currentLabel && cta.classList.contains("expanded")) return;
+    const wasExpanded = cta.classList.contains("expanded");
+    currentLabel = label;
+    if (wasExpanded) {
+      rollText(label); // section → section: keep pill, roll the text
+    } else {
+      textEl.textContent = label; // dot → section: grow into the pill
+      cta.classList.add("expanded");
+    }
+    cta.classList.add("pulse");
+    setTimeout(() => cta.classList.remove("pulse"), 450);
+  }
+
+  let ticking = false;
+  function onScroll() {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      update();
+      ticking = false;
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll);
+
+  // Apply → open the slide-up overlay; other targets → smooth-scroll.
+  cta.addEventListener("click", () => {
+    const id = (current && current.getAttribute("data-cta-target")) || "job";
+    if (id === "apply") {
+      document.dispatchEvent(new CustomEvent("open-apply"));
+      return;
+    }
+    const target = document.getElementById(id);
+    if (target) target.scrollIntoView({ behavior: "smooth" });
+  });
+
+  // Pointer-tracking green glow: ease --mx/--my toward the cursor so the
+  // radial gradient's brightest point follows the pointer across the pill.
+  let gx = 50, gy = 100, tgx = 50, tgy = 100, glowRAF = null;
+  const glowTick = () => {
+    gx += (tgx - gx) * 0.18;
+    gy += (tgy - gy) * 0.18;
+    cta.style.setProperty("--mx", `${gx.toFixed(1)}%`);
+    cta.style.setProperty("--my", `${gy.toFixed(1)}%`);
+    if (Math.abs(tgx - gx) > 0.1 || Math.abs(tgy - gy) > 0.1) {
+      glowRAF = requestAnimationFrame(glowTick);
+    } else {
+      glowRAF = null;
+    }
+  };
+  cta.addEventListener(
+    "pointermove",
+    (e) => {
+      const r = cta.getBoundingClientRect();
+      tgx = ((e.clientX - r.left) / r.width) * 100;
+      tgy = ((e.clientY - r.top) / r.height) * 100;
+      if (!glowRAF) glowRAF = requestAnimationFrame(glowTick);
+    },
+    { passive: true }
+  );
+
+  update();
+}
