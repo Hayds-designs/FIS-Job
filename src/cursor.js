@@ -1,4 +1,4 @@
-/* Custom cursor (ported from the FIS Testimonial project): a frosted-green dot
+/* Custom cursor (ported from the FIS Testimonial project): a solid-green dot
  * that trails the native pointer and expands into a labelled pill over anything
  * marked with [data-cursor-label]. It does not replace the native cursor. */
 const cursor = document.createElement("div");
@@ -54,8 +54,6 @@ document.addEventListener("pointerover", (e) => {
   const t = e.target.closest && e.target.closest("[data-cursor-label]");
   if (t) {
     labelEl.textContent = t.getAttribute("data-cursor-label");
-    // White label over the dark hero; navy elsewhere (light sections).
-    cursor.classList.toggle("on-dark", !!t.closest(".hero"));
     cursor.classList.add("is-hover");
   }
 });
@@ -75,7 +73,6 @@ export function refreshCursor() {
   const t = el && el.closest && el.closest("[data-cursor-label]");
   if (t) {
     labelEl.textContent = t.getAttribute("data-cursor-label");
-    cursor.classList.toggle("on-dark", !!t.closest(".hero"));
     cursor.classList.add("is-hover");
   } else {
     cursor.classList.remove("is-hover");

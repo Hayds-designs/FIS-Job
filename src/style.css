@@ -638,10 +638,10 @@ body {
 .fis-cursor.is-visible {
   opacity: 1;
 }
-/* Sits below-right of the native pointer so both stay visible. A softened
-   translucent green (frosted via backdrop blur) rather than solid green; an
-   8px corner radius so the expanded pill reads as a rounded rectangle (the
-   12px resting dot stays circular since the radius exceeds its half-size). */
+/* Sits below-right of the native pointer so both stay visible. Solid green at
+   full opacity; an 8px corner radius so the expanded pill reads as a rounded
+   rectangle (the 12px resting dot stays circular since the radius exceeds its
+   half-size). */
 .fis-cursor__pill {
   position: absolute;
   left: 16px;
@@ -654,9 +654,7 @@ body {
   height: 12px;
   padding: 0;
   border-radius: 8px;
-  background: rgba(75, 205, 62, 0.5);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  background: var(--fis-green);
   overflow: hidden;
   white-space: nowrap;
   transition: max-width 0.28s cubic-bezier(0.4, 0, 0.2, 1),
@@ -681,10 +679,8 @@ body {
 .fis-cursor.is-hover .fis-cursor__label {
   opacity: 1;
 }
-/* White label over the dark hero. */
-.fis-cursor.on-dark .fis-cursor__label {
-  color: #fff;
-}
+/* Label stays navy everywhere — the pill is opaque green in every section, so
+   it no longer picks up the dark hero behind it. */
 /* Touch devices: no custom cursor. */
 @media (hover: none) {
   .fis-cursor {
