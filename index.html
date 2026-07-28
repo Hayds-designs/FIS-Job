@@ -198,47 +198,6 @@
       </div>
     </section>
 
-    <!-- Culture: gooey dot grid — the dots are windows onto the video; they
-         grow and merge into a big video blob near the cursor. The dots form an
-         SVG mask (goo-filtered) over the video. -->
-    <section class="dotgrid" id="culture" data-cta="Apply now" data-cta-target="apply">
-      <div class="dotgrid__pin">
-      <div class="dotgrid__field" aria-hidden="true">
-        <svg class="dotgrid__svg">
-          <defs>
-            <filter id="goo">
-              <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur" />
-              <feColorMatrix
-                in="blur"
-                mode="matrix"
-                values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -10"
-              />
-            </filter>
-            <mask id="dotmask">
-              <g id="dotmask-dots" filter="url(#goo)"></g>
-            </mask>
-          </defs>
-          <foreignObject x="0" y="0" width="100%" height="100%" mask="url(#dotmask)">
-            <div xmlns="http://www.w3.org/1999/xhtml" class="dotgrid__media">
-              <video
-                class="dotgrid__video"
-                src="/media/join.mp4"
-                autoplay
-                muted
-                loop
-                playsinline
-                preload="auto"
-              ></video>
-            </div>
-          </foreignObject>
-        </svg>
-      </div>
-      <div class="dotgrid__content">
-        <h2 class="dotgrid__heading">Help us move the world's money</h2>
-      </div>
-      </div>
-    </section>
-
     <!-- Application steps: pinned scrollytelling. Left = Step 1–6 list (active
          filled, others 50%); right = content that swaps to the active step. -->
     <section class="app-steps" id="steps" data-cta="Apply now" data-cta-target="apply">
@@ -288,6 +247,47 @@
             <button class="nav-btn app-steps__next" aria-label="Next step" data-cursor-label="Next">&rarr;</button>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- Culture: gooey dot grid — the dots are windows onto the video; they
+         grow and merge into a big video blob near the cursor. The dots form an
+         SVG mask (goo-filtered) over the video. -->
+    <section class="dotgrid" id="culture" data-cta="Apply now" data-cta-target="apply">
+      <div class="dotgrid__pin">
+      <div class="dotgrid__field" aria-hidden="true">
+        <svg class="dotgrid__svg">
+          <defs>
+            <filter id="goo">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur" />
+              <feColorMatrix
+                in="blur"
+                mode="matrix"
+                values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -10"
+              />
+            </filter>
+            <mask id="dotmask">
+              <g id="dotmask-dots" filter="url(#goo)"></g>
+            </mask>
+          </defs>
+          <foreignObject x="0" y="0" width="100%" height="100%" mask="url(#dotmask)">
+            <div xmlns="http://www.w3.org/1999/xhtml" class="dotgrid__media">
+              <video
+                class="dotgrid__video"
+                src="/media/join.mp4"
+                autoplay
+                muted
+                loop
+                playsinline
+                preload="auto"
+              ></video>
+            </div>
+          </foreignObject>
+        </svg>
+      </div>
+      <div class="dotgrid__content">
+        <h2 class="dotgrid__heading">Help us move the world's money</h2>
+      </div>
       </div>
     </section>
 
