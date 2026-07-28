@@ -11,8 +11,8 @@ if (hero) {
 function initCurve() {
   const pin = hero.querySelector(".hero__pin");
   if (!pin) return;
-  const START_ARC = 0.04; // slight bend at load, so it peeks (scroll hint)
-  const MAX_ARC = 0.14; // centre rise as a fraction of the viewport, fully scrolled
+  const START_ARC = 0.03; // slight bend at load, so it peeks (scroll hint)
+  const MAX_ARC = 0.105; // centre rise as a fraction of the viewport, fully scrolled
 
   let pending = false;
   const onScroll = () => {
