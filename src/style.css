@@ -507,6 +507,155 @@ body {
 }
 
 /* ==================================================================== *
+ * SITE NAV — logo left, frosted bar (links + icons + CTA) right.
+ * Ported from the Home project.
+ *
+ * Absolutely positioned over the hero rather than fixed: it's white type,
+ * and fixed it would scroll on to the light sections below and vanish. It
+ * scrolls away with the hero instead.
+ * ==================================================================== */
+.icon-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.site-nav {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  /* Logo hard left, the frosted bar hard right. */
+  justify-content: space-between;
+  gap: clamp(1rem, 3vw, 3rem);
+  /* Home centres this on its --measure token; this project has no such token
+     and insets its modules directly, so the nav matches .job's padding-inline
+     instead — logo on the same left edge as the copy below, CTA on the same
+     right edge. */
+  padding: clamp(1.1rem, 2.4vw, 1.9rem) clamp(2.5rem, 6vw, 7rem);
+  color: var(--fis-white);
+  font-family: var(--font-sans);
+  /* Arrives just before the hero title. Home gates this on a `hero-ready`
+     class from its dot-grid load sequence; there's no such sequence here, so
+     it rides the same keyframes + delay pattern as .hero__title et al. */
+  opacity: 0;
+  animation: heroFade 1s ease 0.45s forwards;
+}
+.site-nav a {
+  color: inherit;
+  text-decoration: none;
+}
+/* No filter: the logo file is already white (#fff throughout), with the
+   graduated dots carried by per-path opacity. Forcing colour here would
+   flatten that. */
+.site-nav__logo img {
+  display: block;
+  /* Every bound scaled together so the whole curve moves, not just the cap. */
+  height: clamp(38px, 3.6vw, 48px);
+  width: auto;
+}
+/* One frosted pill around the links, icons and CTA. The padding is deliberately
+   tight: the CTA and the icon buttons are the same height as the row, so they
+   sit just inside the container's edge rather than floating in it. */
+.site-nav__bar {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.5rem, 1.2vw, 1rem);
+  padding: 0.35rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.site-nav__menu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+/* Hover is a pill of its own inside the container rather than an underline — a
+   rule hanging below the frosted edge reads as detached from it. Padding on the
+   link, not the <li>, so the whole target fills. Type stays full white: the
+   hover is carried entirely by the pill behind it. */
+.site-nav__menu a {
+  display: block;
+  padding: 0.5rem clamp(0.7rem, 1.1vw, 1.1rem);
+  border-radius: 999px;
+  font-size: 0.95rem;
+  color: var(--fis-white);
+  transition: background 0.25s ease;
+}
+.site-nav__menu a:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+.site-nav__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.site-nav__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  opacity: 0.85;
+  transition: opacity 0.2s ease, background 0.25s ease;
+}
+.site-nav__icon .icon {
+  width: 19px;
+  height: 19px;
+}
+.site-nav__icon:hover {
+  opacity: 1;
+  /* Sits on the container's own 12% white, so anything weaker than this
+     barely registers. */
+  background: rgba(255, 255, 255, 0.22);
+}
+/* Solid white with navy type — the one opaque element in the bar, so it reads
+   as the action rather than another frosted chip. Not .btn-apply: green with a
+   purple wipe would fight the hero.
+
+   Selector is `.site-nav .site-nav__cta`, not `.site-nav__cta` alone: the
+   `.site-nav a { color: inherit }` reset above is (0,1,1) and would otherwise
+   out-specify a single class and force the text back to white. */
+.site-nav .site-nav__cta {
+  padding: 0.65rem 1.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fis-white);
+  color: var(--fis-navy);
+  font-weight: 500;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  transition: background 0.25s ease, color 0.25s ease;
+}
+/* Brand green on hover — the accent, rather than dimming a white fill, which
+   just looks grey. */
+.site-nav .site-nav__cta:hover {
+  background: var(--fis-green);
+  color: var(--fis-white);
+}
+/* No burger in scope: below the stacking breakpoint the links drop out and the
+   frosted bar carries just the icons and the CTA. */
+@media (max-width: 820px) {
+  .site-nav__menu {
+    display: none;
+  }
+}
+/* Matches what .job does at this width, or the two would inset differently. */
+@media (max-width: 768px) {
+  .site-nav {
+    padding-inline: var(--gutter);
+  }
+}
+
+/* ==================================================================== *
  * Anchored contextual CTA — fixed bottom-centre; a dot that expands into
  * a labelled pill matching the section at the reading line.
  * ==================================================================== */
