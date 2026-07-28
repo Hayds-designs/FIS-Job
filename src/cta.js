@@ -15,6 +15,11 @@ export function initAnchoredCTA() {
   let current = null;
   let currentLabel = null;
   let rollTimer = null;
+  /* The last label the pill actually displayed. Unlike currentLabel this is NOT
+   * cleared when the pill shrinks to a dot, so it can answer "has the text
+   * changed?" across a gap — scrolling out of a section and back into one with
+   * the same label is not a text change and must not re-trigger the shimmer. */
+  let lastLabel = null;
 
   // Roll the current label up and out, bring the next up from below.
   function rollText(newText) {
@@ -28,13 +33,18 @@ export function initAnchoredCTA() {
       void textEl.offsetWidth; // reflow
       textEl.classList.remove("at-bottom"); // animate up into place
       rollTimer = null;
+      // New text is in place — mark the change with one sweep. Unless a gap was
+      // reached during the roll and the pill is already shrinking: a bare dot
+      // has no text to advertise.
+      if (cta.classList.contains("expanded")) attract();
     }, 260);
   }
 
   /* Attract sweep: the hover glow, run across the pill under its own steam so
-   * the pill announces itself as it appears. The class comes off at
-   * animationend (pseudo-element animations report on the originating element)
-   * so it can be re-armed the next time the pill grows in. */
+   * the pill announces itself. Fires on two events only — the pill's first
+   * appearance and each change of its text — never on a loop. The class comes
+   * off at animationend (pseudo-element animations report on the originating
+   * element) so it can be re-armed for the next change. */
   let attractEnd = null;
   function attract() {
     // Re-arm cleanly if a previous sweep is still running: drop the class,
@@ -114,13 +124,16 @@ export function initAnchoredCTA() {
     // Same label across sections (e.g. hero → job) — no transition needed.
     if (label === currentLabel && cta.classList.contains("expanded")) return;
     const wasExpanded = cta.classList.contains("expanded");
+    const textChanged = label !== lastLabel; // false when a gap returns the same label
     currentLabel = label;
+    lastLabel = label;
     if (wasExpanded) {
-      rollText(label); // section → section: keep pill, roll the text
+      rollText(label); // section → section: keep pill, roll the text (rollText sweeps)
     } else {
       textEl.textContent = label; // dot → section: grow into the pill
       cta.classList.add("expanded");
-      attractOnArrival();
+      // First appearance, or the pill is coming back with different text.
+      if (textChanged) attractOnArrival();
     }
     cta.classList.add("pulse");
     setTimeout(() => cta.classList.remove("pulse"), 450);

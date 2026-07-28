@@ -582,30 +582,29 @@ body {
    this drives the SAME gradient across the pill by animating the pointer
    position it's centred on, so what you see is exactly a hover travelling left
    to right. Matches the hero search bar in the Home project. Added by cta.js
-   when the pill expands into view, removed at animationend so it re-arms.
+   when the pill first appears and on each label change, removed at animationend
+   so it re-arms.
 
-   Two passes with a beat between them (the idle tail in the keyframes) — one
-   sweep is easy to miss if you happen to be looking elsewhere. */
+   ONE pass per trigger, no idle tail and no repeat: the sweep marks an event
+   (the label just changed) rather than running as ambient decoration. */
 @keyframes glow-sweep {
   0% {
     opacity: 0;
     --mx: -20%;
   }
-  10% {
+  12% {
     opacity: 1;
   }
-  40% {
+  85% {
     opacity: 1;
-    --mx: 120%;
   }
-  50%,
   100% {
     opacity: 0;
     --mx: 120%;
   }
 }
 #anchor-cta.is-attract::before {
-  animation: glow-sweep 3.2s ease-in-out 2;
+  animation: glow-sweep 1.5s ease-in-out 1;
   /* Punchier than the hover gradient it borrows: full-strength core and a
      tighter falloff, so the travelling highlight stays legible through the
      white glass instead of dissolving into it. */
@@ -622,16 +621,15 @@ body {
    Returns to the resting drop shadow, not to nothing. */
 @keyframes cta-attract-bloom {
   0%,
-  50%,
   100% {
     box-shadow: 0 4px 14px rgba(29, 31, 72, 0.1);
   }
-  22% {
+  45% {
     box-shadow: 0 4px 14px rgba(29, 31, 72, 0.1), 0 0 26px 5px rgba(75, 205, 62, 0.6);
   }
 }
 #anchor-cta.is-attract {
-  animation: cta-attract-bloom 3.2s ease-in-out 2;
+  animation: cta-attract-bloom 1.5s ease-in-out 1;
 }
 /* A real pointer beats the fake one: don't animate out from under someone who
    is already hovering the thing we're advertising. */
