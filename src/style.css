@@ -156,23 +156,24 @@ body {
   background: var(--fis-navy);
 }
 
-/* Section heading + dot indicators above/below the cards — mobile only. */
-.benefits-heading {
+/* Mobile-only auto-cycle timeline under the carousel — the section label on
+   the left, then the same pieces as the job cards' timeline (.timeline-*,
+   built in main.js). */
+.benefits-timeline {
   display: none;
 }
-.benefits-dots {
-  display: none;
+.benefits-timeline__title {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--fis-navy);
 }
-.benefits-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.3);
-  transition: background 0.3s ease, transform 0.3s ease;
-}
-.benefits-dot.is-active {
-  background: var(--fis-green);
-  transform: scale(1.35);
+.benefits-timeline__track {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
 }
 
 /* --- Swiper: full-screen slides stacked absolutely. We drive transforms
@@ -215,11 +216,16 @@ body {
   padding: var(--media-padding, 16px);
 }
 .card__image {
+  position: relative; /* the mobile arrows anchor to the image itself */
   width: 100%;
   height: 100%;
   border-radius: var(--media-radius, 20px);
   overflow: hidden;
   background: var(--fis-navy); /* shows while media loads */
+}
+/* Mobile only — desktop uses the single pin-level .nav-buttons pair. */
+.card__nav {
+  display: none;
 }
 .card__media-el {
   display: block;
@@ -648,10 +654,12 @@ body {
     display: none;
   }
 }
-/* Matches what .job does at this width, or the two would inset differently. */
+/* On mobile the whole header goes — logo included. With the links already
+   dropped at 820px there's little left to justify the bar, and the hero title
+   wants the full width. The anchored CTA carries navigation from here down. */
 @media (max-width: 768px) {
   .site-nav {
-    padding-inline: var(--gutter);
+    display: none;
   }
 }
 
@@ -1195,7 +1203,9 @@ body {
 }
 
 /* Auto-cycle timeline below the cards: the active card's title, then numbers
-   with a filling bar (built in main.js) sitting after the active number. */
+   with a filling bar (built in main.js) sitting after the active number.
+   The .timeline-* pieces are shared with the benefits carousel's timeline —
+   see createTimeline() in main.js. */
 .job__timeline {
   display: flex;
   align-items: center;
@@ -1217,7 +1227,7 @@ body {
   align-items: center;
   gap: 0.6rem;
 }
-.job__timeline-pause {
+.timeline-pause {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -1228,12 +1238,12 @@ body {
   cursor: pointer;
   color: var(--fis-navy);
 }
-.job__timeline-pause svg {
+.timeline-pause svg {
   display: block;
   width: 13px;
   height: 13px;
 }
-.job__timeline-num {
+.timeline-num {
   flex: 0 0 auto;
   font-size: 0.95rem;
   font-weight: 400;
@@ -1241,10 +1251,10 @@ body {
   color: rgba(29, 31, 72, 0.35);
   transition: color 0.3s ease;
 }
-.job__timeline-num.is-active {
+.timeline-num.is-active {
   color: var(--fis-navy);
 }
-.job__timeline-bar {
+.timeline-bar {
   flex: 1 1 auto;
   min-width: 24px;
   height: 3px;
@@ -1252,7 +1262,7 @@ body {
   background: rgba(29, 31, 72, 0.15);
   overflow: hidden;
 }
-.job__timeline-fill {
+.timeline-fill {
   display: block;
   width: 0;
   height: 100%;
@@ -1270,7 +1280,7 @@ body {
 /* Image at the top of the card, padded within the card with rounded corners. */
 .job__card-image {
   display: block;
-  height: 160px;
+  height: 280px;
   object-fit: cover;
   border-radius: 12px;
   /* Break out of the card's --pad so the image sits 16px from the card edges
@@ -1878,10 +1888,11 @@ body {
 }
 
 @media (max-width: 820px) {
-  /* Panel fills the screen; columns stack and the whole panel scrolls. */
+  /* Panel insets 16px from top/left/right; columns stack and the whole panel scrolls. */
   .apply-overlay__panel {
-    height: 100vh;
-    border-radius: 0;
+    --gap: 16px;
+    height: calc(100vh - var(--gap));
+    border-radius: 20px 20px 0 0;
   }
   .apply-overlay__grid {
     grid-template-columns: minmax(0, 1fr);
@@ -1910,6 +1921,9 @@ body {
     height: auto;
     overflow: visible;
     padding: 3rem 0; /* consistent with app-steps carousel */
+    /* No navy panel on mobile — the section sits on the page grey, so the
+       cards and the timeline read as part of the same light column. */
+    background: var(--fis-offwhite);
   }
   .slider-pin .swiper,
   .slider-pin .swiper-wrapper {
@@ -1924,6 +1938,11 @@ body {
     gap: 1rem;
     padding: 0 1rem;
     -webkit-overflow-scrolling: touch;
+    /* Swiper ships box-sizing: content-box on the wrapper, so `width: 100%`
+       plus our padding made it 32px WIDER than .swiper — whose overflow:hidden
+       then clipped the trailing gutter, and the last card read as flush to the
+       screen edge. border-box keeps the scrollport the width of the viewport. */
+    box-sizing: border-box;
   }
   .slider-pin .swiper-slide {
     position: relative !important;
@@ -1940,16 +1959,26 @@ body {
   .slider-pin .card {
     flex-direction: column;
     height: auto;
+    /* Matches the job card stack, measured in main.js — min- rather than a
+       fixed height so longer copy can still grow instead of clipping. */
+    min-height: var(--job-card-h, auto);
     border-radius: 20px;
+  }
+  /* Cards whose surface IS the page grey would vanish into the section
+     background here, so they go full white; the tinted ones keep their tint. */
+  .slider-pin .swiper-slide[data-surface="page"],
+  .slider-pin .swiper-slide[data-surface="page"] .card {
+    background: #fff;
   }
   .slider-pin .card__media {
     flex: none;
     width: 100%;
-    padding: 0;
+    padding: 8px;
   }
   .slider-pin .card__image {
-    border-radius: 0;
-    height: 220px;
+    /* Inset by 8px, so the media keeps a radius concentric with the card's. */
+    border-radius: 12px;
+    height: 280px;
   }
   .slider-pin .card__media-el {
     transform: none !important;
@@ -1960,39 +1989,42 @@ body {
     gap: 1.25rem;
   }
   .slider-pin .card__heading {
-    font-size: 1.5rem;
+    font-size: 1.9rem;
+    line-height: 1.2; /* looser than the desktop 1.05 — it wraps to more lines */
     margin-bottom: 0.75rem;
   }
   .slider-pin .card__body {
     font-size: 1rem;
   }
+  /* The pin-level pair is replaced by the per-card pairs, which sit inside the
+     image with the same inset the desktop ones use (1rem in from its edges). */
   .slider-pin .nav-buttons {
     display: none;
   }
-  /* "Our benefits" as a normal section title (not a tiny green-dot label). */
-  .benefits-heading {
-    display: block;
-    margin: 0;
-    padding: 0 1.25rem 1.5rem;
-    color: #fff;
-    text-transform: none;
-    letter-spacing: -0.01em;
-    font-size: 1.6rem;
-    font-weight: 300;
+  .slider-pin .card__nav {
+    position: absolute;
+    left: 1rem;
+    bottom: 1rem;
+    z-index: 2;
+    display: flex;
+    gap: 0.75rem;
   }
-  .benefits-heading__dot {
-    display: none;
-  }
-  /* Progress shown as dots (below), so drop the per-card label + counter. */
+  /* Progress moves to the shared timeline below, so drop the per-card
+     label + counter. */
   .slider-pin .card__progress {
     display: none;
   }
-  .benefits-dots {
+  /* Label left, track right — the job timeline's layout. */
+  .benefits-timeline {
     display: flex;
-    flex-direction: row;
-    justify-content: center;
-    gap: 0.6rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
     margin-top: 1.75rem;
+    padding-inline: var(--gutter);
+  }
+  .benefits-timeline__track {
+    flex: 0 0 50%; /* same share of the row as the job timeline's track */
   }
 
 
@@ -2117,23 +2149,35 @@ body {
     --stack-step: 8px;
   }
 
-  /* Benefits carousel: scroll padding sets the first/last card's edge, and
-     the slide width makes a snapped card land inside the same gutters
-     (was 84%, which centred a card ~30px in — see note in chat). */
+  /* Benefits carousel: the wrapper's padding is the scroll gutter, and a card
+     fills its content box — so every snapped card lands on the same pair of
+     gutters as the rest of the page (was 84%, which centred a card ~30px in). */
   .slider-pin .swiper-wrapper {
     padding-inline: var(--gutter);
     gap: var(--gutter);
   }
   .slider-pin .swiper-slide {
-    flex-basis: calc(100% - 2 * var(--gutter));
-    width: calc(100% - 2 * var(--gutter));
+    flex-basis: 100%;
+    width: 100%;
   }
-  .benefits-heading {
-    padding-inline: var(--gutter);
+  /* Insurance for the last card's snap position: browsers disagree on whether a
+     flex scroll container's padding-inline-end counts as scrollable area, and
+     without it the last snap point is a gutter out of reach (card goes flush to
+     the edge). This spacer is a real flex item, so it always counts; the
+     negative margin cancels the flex gap in front of it. */
+  .slider-pin .swiper-wrapper::after {
+    content: "";
+    flex: 0 0 var(--gutter);
+    margin-inline-start: calc(-1 * var(--gutter));
   }
 
   .team-people {
     padding-inline: var(--gutter);
+  }
+  /* The desktop clamp bottoms out at 2rem on a phone, which reads small against
+     the circles either side — give the heading its own floor here. */
+  .team-people__content h2 {
+    font-size: clamp(2.6rem, 9vw, 3.25rem);
   }
 
   /* Culture — the heading block only; the dot/video field stays full-bleed. */

@@ -79,6 +79,139 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const isMobile = () => window.matchMedia("(max-width: 768px)").matches;
 
 /* =====================================================================
+ * AUTO-CYCLE TIMELINE (shared)
+ *
+ * Numbers + a bar that fills over TIMELINE_MS and advances when full, with
+ * a pause control before number 1. The sweep only runs while the carousel
+ * is on screen and not manually paused; freezing holds the bar mid-sweep
+ * and resuming continues for the time that was left.
+ *
+ * Used by the job card carousel and, on mobile, the benefits carousel —
+ * one implementation so both read and behave identically.
+ * ===================================================================== */
+const TIMELINE_MS = 6000; // time each card is shown / the bar takes to fill
+const PAUSE_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`;
+const PLAY_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>`;
+
+function createTimeline({ track, count, observe, onIndex, duration = TIMELINE_MS }) {
+  // Numbers take even flex orders; the single bar's order is set just after
+  // the active number on each paint, so it always sits between the two.
+  const nums = Array.from({ length: count }, (_, i) => {
+    const n = document.createElement("span");
+    n.className = "timeline-num";
+    n.textContent = i + 1;
+    n.style.order = i * 2;
+    track.appendChild(n);
+    return n;
+  });
+  const bar = document.createElement("span");
+  bar.className = "timeline-bar";
+  const fill = document.createElement("span");
+  fill.className = "timeline-fill";
+  bar.appendChild(fill);
+  track.appendChild(bar);
+
+  const pauseBtn = document.createElement("button");
+  pauseBtn.className = "timeline-pause";
+  pauseBtn.type = "button";
+  pauseBtn.style.order = "-1"; // sits before number 1 (order 0)
+  track.appendChild(pauseBtn);
+
+  let idx = 0;
+  let timer = null;
+  let remaining = duration; // ms left on the current card's sweep
+  let sweepStart = 0; // performance.now() when the current sweep began
+  let running = false;
+  let inView = false;
+  let manualPaused = false;
+
+  const paint = () => {
+    nums.forEach((n, j) => n.classList.toggle("is-active", j === idx));
+    bar.style.order = idx * 2 + 1;
+  };
+  const armReset = () => {
+    clearTimeout(timer);
+    running = false;
+    remaining = duration;
+    fill.style.transition = "none";
+    fill.style.width = "0%";
+  };
+  const resume = () => {
+    if (running || remaining <= 0) return;
+    void fill.offsetWidth; // commit current width before transitioning
+    fill.style.transition = `width ${remaining}ms linear`;
+    fill.style.width = "100%";
+    sweepStart = performance.now();
+    clearTimeout(timer);
+    timer = setTimeout(() => setIndex((idx + 1) % count), remaining);
+    running = true;
+  };
+  const freeze = () => {
+    if (!running) return;
+    clearTimeout(timer);
+    fill.style.width = getComputedStyle(fill).width; // hold at current px
+    fill.style.transition = "none";
+    remaining = Math.max(0, remaining - (performance.now() - sweepStart));
+    running = false;
+  };
+  const sync = () => (inView && !manualPaused ? resume() : freeze());
+  const updatePauseIcon = () => {
+    pauseBtn.innerHTML = manualPaused ? PLAY_ICON : PAUSE_ICON;
+    pauseBtn.setAttribute(
+      "aria-label",
+      manualPaused ? "Resume auto-cycle" : "Pause auto-cycle"
+    );
+  };
+
+  // `notify: false` is for syncing to a card the user moved to themselves —
+  // the timeline follows without asking the carousel to move again.
+  function setIndex(next, { notify = true } = {}) {
+    idx = next;
+    paint();
+    armReset();
+    if (notify) onIndex(idx);
+    if (inView && !manualPaused) resume();
+  }
+
+  pauseBtn.addEventListener("click", () => {
+    manualPaused = !manualPaused;
+    updatePauseIcon();
+    sync();
+  });
+
+  paint();
+  armReset();
+  updatePauseIcon();
+
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          inView = e.isIntersecting;
+          sync();
+        }),
+      { threshold: 0.25 }
+    );
+    io.observe(observe);
+  } else {
+    inView = true;
+    sync();
+  }
+
+  return {
+    index: () => idx,
+    setIndex,
+    next: () => setIndex((idx + 1) % count),
+    // Taking manual control stops the sweep (the icon flips to play).
+    pause: () => {
+      manualPaused = true;
+      updatePauseIcon();
+      sync();
+    },
+  };
+}
+
+/* =====================================================================
  * BUILD DOM
  * ===================================================================== */
 const mount = document.getElementById("capabilities-mount");
@@ -98,11 +231,26 @@ function mediaMarkup(m) {
     : `<img class="card__media-el" src="${m.src}" alt="" />`;
 }
 
+// The page grey. Cards using it as their surface are flagged so mobile — where
+// the section itself sits on this grey — can lift them to white instead.
+const PAGE_GREY = "#f2f2f2";
+
 const slidesMarkup = CARDS.map((card, i) => `
-  <div class="swiper-slide" data-index="${i}" style="--card-surface:${card.surface}">
+  <div class="swiper-slide" data-index="${i}" style="--card-surface:${card.surface}"
+       data-surface="${card.surface.toLowerCase() === PAGE_GREY ? "page" : "tint"}">
     <div class="card">
       <div class="card__media">
-        <div class="card__image">${mediaMarkup(card.media)}</div>
+        <div class="card__image">
+          ${mediaMarkup(card.media)}
+          <!-- Mobile arrows. The pin-level .nav-buttons can't be anchored to
+               the image here (each card sits at a different scroll offset), so
+               every card carries its own pair, inset from the image exactly as
+               the desktop ones are. Hidden on desktop. -->
+          <div class="card__nav">
+            <button class="nav-btn nav-prev" type="button" aria-label="Previous">&larr;</button>
+            <button class="nav-btn nav-next" type="button" aria-label="Next">&rarr;</button>
+          </div>
+        </div>
       </div>
       <div class="card__panel">
         <div class="card__top">
@@ -122,15 +270,19 @@ const slidesMarkup = CARDS.map((card, i) => `
 
 section.innerHTML = `
   <div class="slider-pin">
-    <p class="benefits-heading"><span class="benefits-heading__dot"></span>${SECTION_LABEL}</p>
     <div class="swiper">
       <div class="swiper-wrapper">
         ${slidesMarkup}
       </div>
     </div>
 
-    <div class="benefits-dots" aria-hidden="true">
-      ${CARDS.map((_, i) => `<span class="benefits-dot${i === 0 ? " is-active" : ""}"></span>`).join("")}
+    <!-- Mobile progress: the same section label + numbered timeline and timer
+         as the job cards (built in createTimeline). This label is the only
+         place the section is named on mobile. Hidden on desktop, where each
+         card carries its own label/counter and the deck is scroll-driven. -->
+    <div class="benefits-timeline">
+      <p class="benefits-timeline__title">${SECTION_LABEL}</p>
+      <div class="benefits-timeline__track"></div>
     </div>
 
     <div class="nav-buttons">
@@ -153,8 +305,9 @@ new Swiper(section.querySelector(".swiper"), {
 
 const slides = [...section.querySelectorAll(".swiper-slide")];
 const mediaEls = slides.map((s) => s.querySelector(".card__media-el"));
-const prevBtn = section.querySelector(".nav-prev");
-const nextBtn = section.querySelector(".nav-next");
+// Scoped to .nav-buttons: the cards carry their own (mobile-only) arrow pairs.
+const prevBtn = section.querySelector(".nav-buttons .nav-prev");
+const nextBtn = section.querySelector(".nav-buttons .nav-next");
 
 // Nudge videos to play (autoplay + muted should already, this is a fallback).
 section.querySelectorAll("video").forEach((v) => {
@@ -306,19 +459,84 @@ function goToSlide(index) {
 nextBtn.addEventListener("click", () => goToSlide(Math.round(currentPos()) + 1));
 prevBtn.addEventListener("click", () => goToSlide(Math.round(currentPos()) - 1));
 
-// Mobile: the wrapper is a native carousel — sync the dot indicators to it.
-const benefitsDots = [...section.querySelectorAll(".benefits-dot")];
+/* Mobile: the wrapper is a native scroll carousel, driven by the same
+ * auto-cycle timeline as the job cards — the bar advances it, and a swipe
+ * takes over (which pauses the sweep, exactly like clicking a job card).
+ * Built lazily so it only exists at mobile widths. */
 const benefitsWrap = section.querySelector(".swiper-wrapper");
-benefitsWrap.addEventListener(
-  "scroll",
-  () => {
-    const step = slides.length > 1 ? slides[1].offsetLeft - slides[0].offsetLeft : 0;
-    if (step <= 1) return; // desktop: slides are absolute (no scroll)
-    const idx = clamp(Math.round(benefitsWrap.scrollLeft / step), 0, slides.length - 1);
-    benefitsDots.forEach((d, j) => d.classList.toggle("is-active", j === idx));
-  },
-  { passive: true }
-);
+const benefitsTrack = section.querySelector(".benefits-timeline__track");
+let benefitsTimeline = null;
+
+// Distance between two snapped cards; 0/1 on desktop, where slides are
+// absolutely positioned and the wrapper doesn't scroll.
+const cardStep = () =>
+  slides.length > 1 ? slides[1].offsetLeft - slides[0].offsetLeft : 0;
+
+function initBenefitsTimeline() {
+  if (benefitsTimeline || !isMobile()) return;
+  benefitsTimeline = createTimeline({
+    track: benefitsTrack,
+    count: CARD_COUNT,
+    observe: benefitsWrap,
+    onIndex: (i) => {
+      const step = cardStep();
+      if (step > 1) benefitsWrap.scrollTo({ left: i * step, behavior: "smooth" });
+    },
+  });
+
+  benefitsWrap.addEventListener(
+    "scroll",
+    () => {
+      const step = cardStep();
+      if (step <= 1) return;
+      const idx = clamp(
+        Math.round(benefitsWrap.scrollLeft / step),
+        0,
+        slides.length - 1
+      );
+      // Our own smooth-scroll always lands on the current index, so anything
+      // else is the user swiping: follow them and hand them the controls.
+      if (idx === benefitsTimeline.index()) return;
+      benefitsTimeline.pause();
+      benefitsTimeline.setIndex(idx, { notify: false });
+    },
+    { passive: true }
+  );
+
+  // Per-card arrows (delegated — there's a pair inside every card's image).
+  // They cycle, like the timer and the job cards, so neither end dead-ends.
+  benefitsWrap.addEventListener("click", (e) => {
+    const btn = e.target.closest(".card__nav .nav-btn");
+    if (!btn) return;
+    const step = btn.classList.contains("nav-prev") ? -1 : 1;
+    benefitsTimeline.pause(); // taking control stops the sweep
+    benefitsTimeline.setIndex(
+      (benefitsTimeline.index() + step + CARD_COUNT) % CARD_COUNT
+    );
+  });
+}
+initBenefitsTimeline();
+window.matchMedia("(max-width: 768px)").addEventListener("change", initBenefitsTimeline);
+
+/* Mobile: match the benefits cards to the job card stack, so the two carousels
+ * are the same height. The stack sizes to its tallest card and its image load /
+ * font swap moves that, hence the ResizeObserver rather than a one-off measure.
+ * The height feeds a min-height in the mobile CSS. */
+const jobCardsEl = document.querySelector(".job__cards");
+if (jobCardsEl) {
+  const syncBenefitsHeight = () => {
+    if (!isMobile()) {
+      section.style.removeProperty("--job-card-h");
+      return;
+    }
+    section.style.setProperty("--job-card-h", `${jobCardsEl.offsetHeight}px`);
+  };
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(syncBenefitsHeight).observe(jobCardsEl);
+  }
+  window.addEventListener("resize", syncBenefitsHeight);
+  syncBenefitsHeight();
+}
 
 // "The people in the team" — pop the edge circles in when the section
 // scrolls into view (staggered via CSS delays); toggle so it can replay.
@@ -364,10 +582,10 @@ if (jobSection && "IntersectionObserver" in window) {
 let playWaffle = () => {};
 let setTeamActive = () => {};
 
-// Job card carousel — auto-cycles while on screen: a bar under the cards fills
-// over CARD_MS and advances to the next card when full. Clicking the card
-// advances early; a pause control freezes the sweep. A numbered timeline (bar
-// after the active number) and the active card's title sit below the stack.
+// Job card carousel — auto-cycles while on screen via the shared timeline: a
+// bar under the cards fills and advances to the next card when full. Clicking
+// the card advances early (and pauses); the active card's title sits to the
+// left of the numbers.
 const jobCarousel = document.querySelector(".job__carousel");
 if (jobCarousel) {
   const cards = [...jobCarousel.querySelectorAll(".job__card")];
@@ -375,38 +593,8 @@ if (jobCarousel) {
   const teamIndex = cards.findIndex((c) => c.classList.contains("job__card--team"));
   const zone = jobCarousel.querySelector(".job__zone");
   const titleEl = jobCarousel.querySelector(".job__timeline-title");
-  const track = jobCarousel.querySelector(".job__timeline-track");
-  const CARD_MS = 6000; // time each card is shown / the bar takes to fill
-  let idx = 0;
-  let timer = null;
 
-  // Build the timeline: one number per card (even flex orders) plus a single
-  // filling bar whose order is set just after the active number each render.
-  const nums = cards.map((c, i) => {
-    const n = document.createElement("span");
-    n.className = "job__timeline-num";
-    n.textContent = i + 1;
-    n.style.order = i * 2;
-    track.appendChild(n);
-    return n;
-  });
-  const bar = document.createElement("span");
-  bar.className = "job__timeline-bar";
-  const fill = document.createElement("span");
-  fill.className = "job__timeline-fill";
-  bar.appendChild(fill);
-  track.appendChild(bar);
-
-  // Pause/resume control to the left of number 1 (filled icons, no stroke).
-  const PAUSE_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`;
-  const PLAY_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>`;
-  const pauseBtn = document.createElement("button");
-  pauseBtn.className = "job__timeline-pause";
-  pauseBtn.type = "button";
-  pauseBtn.style.order = "-1"; // sits before number 1 (order 0)
-  track.appendChild(pauseBtn);
-
-  const renderCard = () => {
+  const renderCard = (idx) => {
     cards.forEach((c, j) => {
       // Steps behind the active card (0 = front) drives the stacked offset.
       const stack = (j - idx + cards.length) % cards.length;
@@ -414,93 +602,25 @@ if (jobCarousel) {
       c.classList.toggle("is-active", j === idx);
       c.setAttribute("aria-hidden", j === idx ? "false" : "true");
     });
-    nums.forEach((n, j) => n.classList.toggle("is-active", j === idx));
-    bar.style.order = idx * 2 + 1; // sit right after the active number
     if (titleEl) titleEl.textContent = cards[idx].dataset.title || "";
     if (idx === statIndex) playWaffle(); // replay the dot fill on appearance
     setTeamActive(idx === teamIndex); // run the float physics only in focus
   };
 
-  // --- Timing. The bar sweeps 0 → 100% over CARD_MS; freezing (off screen or
-  // via the pause control) holds it mid-sweep, and resume continues for the
-  // time that was left. Runs only while in view and not manually paused. ---
-  let remaining = CARD_MS; // ms left on the current card's sweep
-  let sweepStart = 0; // performance.now() when the current sweep began
-  let running = false;
-  let inView = false;
-  let manualPaused = false;
-
-  const armReset = () => {
-    clearTimeout(timer);
-    running = false;
-    remaining = CARD_MS;
-    fill.style.transition = "none";
-    fill.style.width = "0%";
-  };
-  const resume = () => {
-    if (running || remaining <= 0) return;
-    void fill.offsetWidth; // commit current width before transitioning
-    fill.style.transition = `width ${remaining}ms linear`;
-    fill.style.width = "100%";
-    sweepStart = performance.now();
-    clearTimeout(timer);
-    timer = setTimeout(advance, remaining);
-    running = true;
-  };
-  const freeze = () => {
-    if (!running) return;
-    clearTimeout(timer);
-    fill.style.width = getComputedStyle(fill).width; // hold at current px
-    fill.style.transition = "none";
-    remaining = Math.max(0, remaining - (performance.now() - sweepStart));
-    running = false;
-  };
-  function advance() {
-    idx = (idx + 1) % cards.length;
-    renderCard();
-    armReset();
-    if (inView && !manualPaused) resume();
-  }
-  const sync = () => (inView && !manualPaused ? resume() : freeze());
-  const updatePauseIcon = () => {
-    pauseBtn.innerHTML = manualPaused ? PLAY_ICON : PAUSE_ICON;
-    pauseBtn.setAttribute(
-      "aria-label",
-      manualPaused ? "Resume auto-cycle" : "Pause auto-cycle"
-    );
-  };
+  const timeline = createTimeline({
+    track: jobCarousel.querySelector(".job__timeline-track"),
+    count: cards.length,
+    observe: jobCarousel,
+    onIndex: renderCard,
+  });
 
   // Manually advancing the card pauses the auto-cycle.
   zone.addEventListener("click", () => {
-    manualPaused = true;
-    updatePauseIcon();
-    advance(); // stays paused (advance won't resume while manualPaused)
-  });
-  pauseBtn.addEventListener("click", () => {
-    manualPaused = !manualPaused;
-    updatePauseIcon();
-    sync();
+    timeline.pause();
+    timeline.next();
   });
 
-  renderCard();
-  armReset();
-  updatePauseIcon();
-
-  // Auto-cycle only while the carousel is on screen.
-  if ("IntersectionObserver" in window) {
-    const io = new IntersectionObserver(
-      (entries) =>
-        entries.forEach((e) => {
-          inView = e.isIntersecting;
-          sync();
-        }),
-      { threshold: 0.25 }
-    );
-    io.observe(jobCarousel);
-  } else {
-    inView = true;
-    sync();
-  }
+  renderCard(timeline.index());
 }
 
 // Stats card waffle: a 10×10 dot grid; the bottom `data-filled` dots (of 100)
